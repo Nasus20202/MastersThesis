@@ -160,10 +160,10 @@ jobs:
           compression-level: 0
           retention-days: 1
 
-  # Runs alongside inference-up; on a cache miss it embeds the corpus on Kaggle.
+  # Starts once the session serves; on a cache miss it embeds the corpus on Kaggle.
   index:
     name: Build retrieval index
-    needs: prepare
+    needs: [prepare, inference-up]
     if: needs.prepare.outputs.rag == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -216,7 +216,10 @@ jobs:
     name: Start Kaggle inference
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Kaggle can queue a pushed kernel for a long time; giving up earlier leaves
+    # the queued kernel behind, which kis down cannot stop. T4 queues took more
+    # than 2 hours on 29 Nov, so wait GitHub's maximum of 360 minutes.
+    timeout-minutes: 360
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -239,9 +242,9 @@ jobs:
 
   benchmark:
     name: Shard ${{ strategy.job-index }} · ${{ fromJSON(needs.prepare.outputs.counts)[strategy.job-index] }} scenarios
-    # Runs alongside inference-up; each shard waits for the session.
-    needs: [prepare, index]
-    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.index.result != 'failure' }}
+    # Starts once the session serves, so no runner waits through Kaggle's queue.
+    needs: [prepare, index, inference-up]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.inference-up.result == 'success' && needs.index.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 360
     strategy:
@@ -268,6 +271,12 @@ jobs:
           install_only: true
           # renovate: datasource=github-releases depName=kubernetes/kubernetes
           kubectl_version: v1.37.0
+
+      # The kind clusters share the runner's inotify limits. With 3 or 4 clusters at once,
+      # the scenarios that need cluster Services failed setup (29 Nov); kind's
+      # known-issues page gives these values.
+      - name: Raise inotify limits
+        run: sudo sysctl fs.inotify.max_user_watches=524288 fs.inotify.max_user_instances=512
 
       - name: Download images
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
