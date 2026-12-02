@@ -227,11 +227,11 @@ func agentRankGraphs(metrics map[string]model.Metrics, width int) string {
 }
 
 func modelRankGraphs(metrics map[string]model.Metrics, width int) string {
-	short := make(map[string]model.Metrics, len(metrics))
+	labelled := make(map[string]model.Metrics, len(metrics))
 	for name, value := range metrics {
-		short[shortModel(name)] = value
+		labelled[modelLabel(name)] = value
 	}
-	return rankGraphs("Mean score · full success by model", short, width)
+	return rankGraphs("Mean score · full success by model", labelled, width)
 }
 
 // agentModelMatrix renders mean score and attempt count per agent and model.
@@ -243,10 +243,12 @@ func agentModelMatrix(matrix model.AgentModelMatrix, width int) string {
 	labelWidth := min(16, max(8, width/5))
 	columnWidth := min(18, max(10, (width-labelWidth)/len(matrix.Models)))
 	header := ui.PadRight(ui.Header.Render("AGENT"), labelWidth)
+	adapters := ui.PadRight(ui.MutedStyle.Render("adapter"), labelWidth)
 	for _, name := range matrix.Models {
 		header += ui.PadRight(ui.Header.Render(ui.Truncate(shortModel(name), columnWidth-1)), columnWidth)
+		adapters += ui.PadRight(ui.MutedStyle.Render(ui.Truncate(adapterName(name), columnWidth-1)), columnWidth)
 	}
-	lines = append(lines, header)
+	lines = append(lines, header, adapters)
 	for _, agent := range matrix.Agents {
 		line := ui.PadRight(ui.Truncate(agent, labelWidth-1), labelWidth)
 		for _, name := range matrix.Models {
