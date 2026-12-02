@@ -62,3 +62,24 @@ func shortModel(name string) string {
 	}
 	return name
 }
+
+// modelLabel is shortModel that keeps a LoRA adapter as a suffix, e.g.
+// Qwen3.5-4B-Q4_K_M-lora-qwen35-9b-data becomes Qwen3.5-4B + qwen35-9b, so
+// adapter runs are not merged into their base model.
+func modelLabel(name string) string {
+	base, _, ok := strings.Cut(name, "-lora-")
+	if !ok {
+		return shortModel(name)
+	}
+	return shortModel(base) + " + " + adapterName(name)
+}
+
+// adapterName names the LoRA adapter of a model name, e.g. qwen35-9b, or
+// "base" when the run used no adapter.
+func adapterName(name string) string {
+	_, adapter, ok := strings.Cut(name, "-lora-")
+	if !ok {
+		return "base"
+	}
+	return strings.TrimSuffix(adapter, "-data")
+}
