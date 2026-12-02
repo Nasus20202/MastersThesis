@@ -268,7 +268,7 @@ hour in total. The estimate before training was about $14 for all eight.
 ### Truncated and continued trajectories
 
 The two stopping variants of the Qwen3.5 9B teacher's dataset
-([training datasets](../training-dataset/README.md); S1 and S2 in D-056,
+([training datasets](../training-dataset/README.md); D-056,
 D-057) train a second set of adapters for all four models, with the same setup
 (D-059). They test a second way to fine-tune, not the teacher.
 

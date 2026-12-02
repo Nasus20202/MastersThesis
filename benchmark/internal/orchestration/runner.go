@@ -30,7 +30,7 @@ type Runner struct {
 	AgentFactory        rootagent.Factory
 	AgentSlots          chan struct{} // Shared across benchmark workers; nil disables the limit.
 	Condition           string
-	Prefix              *common.Prefix // continue this recorded conversation (S2) instead of starting one
+	Prefix              *common.Prefix // continue this recorded conversation (continued-trajectories variant) instead of starting one
 	Executor            command.Executor
 	CleanupTimeout      time.Duration
 }
