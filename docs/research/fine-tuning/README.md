@@ -33,6 +33,9 @@ chosen (D-063).
 - **Three epochs over-train by the held-out loss** (lowest after epoch 1 for
   the Qwen teacher's adapters, epoch 2 for the DeepSeek teacher's), and the
   loss does not predict the agent's score. Training cost $25.19 on Modal.
+- **A second set of adapters trains on the stopping variants** of the Qwen
+  teacher's data (truncated and continued trajectories) for $10.77; their
+  validation is pending.
 
 ## Question
 
@@ -262,6 +265,44 @@ hour in total. The estimate before training was about $14 for all eight.
   `flash-linear-attention` does not import. The DeepSeek teacher's bill
   includes about $8.80 of runs that found this.
 
+### Truncated and continued trajectories
+
+The two stopping variants of the Qwen3.5 9B teacher's dataset
+([training datasets](../training-dataset/README.md); S1 and S2 in D-056,
+D-057) train a second set of adapters for all four models, with the same setup
+(D-059). They test a second way to fine-tune, not the teacher.
+
+- **Truncated** (`finetune/manifests/lora-qwen35-9b-truncated.yaml`): each kept
+  trajectory cut after its first successful check that follows the last
+  write, ending with its own final report, used instead of the whole
+  trajectories. Aimed at checking on after the repair is done, which the Qwen
+  bases do and the Gemma adapters above now do too (27 of 48 Gemma 4 E2B
+  attempts end at the turn limit).
+- **Continued** (`finetune/manifests/lora-qwen35-9b-continued.yaml`): the whole
+  trajectories together with the teacher's continuations of Gemma attempts
+  that stopped below full score, the loss masked on the inherited prefix.
+  Aimed at stopping while the repair is unverified.
+
+| Model       | Truncated: examples, epochs 1 / 2 / 3 | Continued: examples, epochs 1 / 2 / 3 | Whole trajectories, epochs 1 / 2 / 3 |
+| ----------- | ------------------------------------- | ------------------------------------- | ------------------------------------ |
+| Gemma 4 E2B | 147, 1.472 / 1.497 / 1.552            | 188, 1.438 / 1.469 / 1.501            | 1.472 / 1.499 / 1.551                |
+| Gemma 4 E4B | 147, 1.373 / 1.415 / 1.474            | 188, 1.354 / 1.386 / 1.426            | 1.376 / 1.405 / 1.466                |
+| Qwen3.5 4B  | 146, 1.092 / 1.123 / 1.148            | 187, 1.100 / 1.131 / 1.156            | 1.096 / 1.127 / 1.150                |
+| Qwen3.5 9B  | 146, 1.037 / 1.073 / 1.098            | 187, 1.071 / 1.111 / 1.141            | 1.060 / 1.088 / 1.113                |
+
+Held-out loss as in the table above; the whole trajectories have 153
+examples.
+
+- **The loss cannot show what the variants change.** It scores whole
+  validation solutions, while truncation only removes the turns after the
+  first verified check; the truncated Gemma adapters' loss equals the whole ones'.
+  The continued adapters model the solutions slightly better on Gemma and
+  slightly worse on Qwen3.5, and every variant is again lowest after epoch 1.
+- **Their effect on the agent is not measured yet:** the validation runs of the
+  eight adapters are pending.
+- **Cost $10.77** ($4.01 truncated, $6.76 continued) on Python 3.14, 12 to 31
+  minutes per truncated and 21 to 61 minutes per continued adapter.
+
 ## Conclusions
 
 - The final experiment uses the Qwen3.5 9B teacher's adapters (D-063,
@@ -276,6 +317,10 @@ hour in total. The estimate before training was about $14 for all eight.
   condition, or more scenarios.
 - One or two epochs would fit the held-out loss better; whether they also give
   a better agent was not tested.
+- Not done: truncated and continued variants of the DeepSeek teacher's
+  dataset. Its Gemma 4 E2B adapter stops early and unchecked in 41 of 48
+  attempts, which the continued variant targets; worth trying only if the
+  Qwen teacher's continued adapters improve stopping.
 
 ## Limitations
 
@@ -330,3 +375,11 @@ The adapters are private Hugging Face repositories
 | `Nasus20202/gemma-4-e4b-lora-deepseek-flash-data` | `c483cf29` |
 | `Nasus20202/qwen35-4b-lora-deepseek-flash-data`   | `d6c288ee` |
 | `Nasus20202/qwen35-9b-lora-deepseek-flash-data`   | `82b2fc86` |
+| `Nasus20202/gemma-4-e2b-lora-qwen35-9b-truncated` | `adf56776` |
+| `Nasus20202/gemma-4-e4b-lora-qwen35-9b-truncated` | `66be81ef` |
+| `Nasus20202/qwen35-4b-lora-qwen35-9b-truncated`   | `ad5f3910` |
+| `Nasus20202/qwen35-9b-lora-qwen35-9b-truncated`   | `310873a9` |
+| `Nasus20202/gemma-4-e2b-lora-qwen35-9b-continued` | `f3a072ff` |
+| `Nasus20202/gemma-4-e4b-lora-qwen35-9b-continued` | `7589ffc1` |
+| `Nasus20202/qwen35-4b-lora-qwen35-9b-continued`   | `c784bccf` |
+| `Nasus20202/qwen35-9b-lora-qwen35-9b-continued`   | `b9184faa` |

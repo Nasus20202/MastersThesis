@@ -9,7 +9,7 @@ Ticket #25 builds the training data for the fine-tuning of #26 (D-054): successf
 - **DeepSeek is the cheaper and more reliable teacher.** 304 attempts cost about $1 off-peak. Qwen needed three Kaggle passes (about 7 hours of Kaggle session time).
 - **DeepSeek leaves reasoning empty on some turns.** At the default effort, 27% of assistant turns of the sweep trajectories carry no reasoning (Qwen: none). The raw records keep reasoning as returned; whether to drop or truncate affected examples is decided later.
 - **Most examples fit the 16,384-token cap.** The freeze leaves out 4 DeepSeek and 3 Qwen examples longer than the cap, never cutting them: 181 and 153 examples remain for each of the four students.
-- **Both variants are frozen.** S1 (truncation) cuts 303 of the 341 kept attempts and ends each with its own report; S2 (continuation) keeps 111 of the 122 full-score continuations after review. Each teacher's pair is a committed dataset with its own revision; whether they train the adapters is decided in #26.
+- **Both variants are frozen.** S1 (truncation) cuts 303 of the 341 kept attempts and ends each with its own report; S2 (continuation) keeps 111 of the 122 full-score continuations after review. Each teacher's pair is a committed dataset with its own revision; the Qwen3.5 9B teacher's pair trains the truncated and continued adapters ([fine-tuning](../fine-tuning/README.md)).
 
 ## Question
 
