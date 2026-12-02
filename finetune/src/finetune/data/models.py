@@ -65,10 +65,11 @@ class Row:
 @dataclass(frozen=True)
 class Manifest:
     """One run: the attempt files to train and evaluate on, or the frozen
-    dataset to train on, and the variants to train."""
+    datasets to train on, and the variants to train."""
 
     path: Path
     train: list[Path]
     eval: list[Path]
-    rows: Path | None = None  # a frozen dataset that replaces ``train``
+    # Frozen datasets that replace ``train``; their rows are trained together.
+    rows: list[Path] = field(default_factory=list)
     variants: list[str] = field(default_factory=list)  # empty: every variant

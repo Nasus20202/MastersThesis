@@ -4,8 +4,9 @@ A manifest (YAML) lists benchmark attempt files to train on (``train``) and
 to evaluate on (``eval``), as paths relative to the repository. Training
 attempts on validation scenarios are refused (D-055).
 
-With ``rows`` the training split is a frozen dataset instead (truncation or
-continuation): its rows are copied as they were reviewed, and the manifest
+With ``rows`` the training split is one or more frozen datasets instead (a
+teacher's whole trajectories, truncation, continuation): their rows are copied
+as they were reviewed and trained together, and the manifest
 supplies only the evaluation split, so every variant is compared on the same
 validation attempts.
 
@@ -54,24 +55,26 @@ def rendered(tok, student: Student, paths: list[Path]) -> Iterator[Row]:
 
 
 def render_data(
-    out: Path, students: list[str], manifest: Manifest, dataset: frozen.Dataset | None = None
+    out: Path, students: list[str], manifest: Manifest, datasets: list[frozen.Dataset]
 ) -> None:
     """The training and evaluation rows of each student.
 
-    Without ``dataset`` the training split is rendered from the manifest; with
-    it, the frozen rows are written unchanged and the mask or cut stays.
+    Without ``datasets`` the training split is rendered from the manifest; with
+    them, their frozen rows are written unchanged, one dataset after the
+    other, and each mask or cut stays.
     """
     for name in students:
         student = STUDENTS[name]
         tok = render.tokenizer(student)
         folder = out / name
         folder.mkdir(parents=True, exist_ok=True)
-        if dataset is None:
+        if not datasets:
             _write(folder / "train.jsonl", rendered(tok, student, manifest.train))
         else:
-            if name not in dataset.rows:
-                raise ValueError(f"no {name} rows in {dataset.directory}")
-            _write(folder / "train.jsonl", dataset.rows[name])
+            for dataset in datasets:
+                if name not in dataset.rows:
+                    raise ValueError(f"no {name} rows in {dataset.directory}")
+            _write(folder / "train.jsonl", (row for d in datasets for row in d.rows[name]))
         _write(folder / "eval.jsonl", rendered(tok, student, manifest.eval))
 
 
@@ -116,30 +119,24 @@ def prepare(
     variants: list[Variant],
     steps: int | None = None,
     gpu: str | None = None,
-    rows: Path | None = None,
+    rows: list[Path] | None = None,
 ) -> Session:
-    """The rows of ``variants`` and ``session.json``; ``rows`` is a frozen dataset."""
+    """The rows of ``variants`` and ``session.json``; ``rows`` are frozen datasets."""
     data = out / "data"
-    dataset = frozen.read(rows) if rows is not None else None
-    if dataset is None:
+    datasets = [frozen.read(directory) for directory in rows or []]
+    if not datasets:
         log.info(
             "rendering %d training and %d evaluation attempts",
             len(manifest.train),
             len(manifest.eval),
         )
-    else:
-        log.info(
-            "training rows from %s (revision %s), %d evaluation attempts",
-            dataset.directory,
-            dataset.revision[:12],
-            len(manifest.eval),
-        )
-    render_data(data, sorted({v.student for v in variants}), manifest, dataset)
+    for dataset in datasets:
+        log.info("training rows from %s (revision %s)", dataset.directory, dataset.revision[:12])
+    render_data(data, sorted({v.student for v in variants}), manifest, datasets)
     session = Session(
         provenance=provenance(),
         manifest=str(manifest.path.relative_to(ROOT)),
-        data_source=repository_path(rows) if rows is not None else None,
-        data_revision=dataset.revision if dataset else None,
+        data_sources={repository_path(d.directory): d.revision for d in datasets},
         variants=[v.name for v in variants],
         gpu=gpu,
         steps=steps,

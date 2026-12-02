@@ -1,7 +1,8 @@
 """Manifests: one file per training run (YAML, paths relative to the
 repository), so every run's inputs are kept in the repository.
 
-- ``rows``: a frozen dataset to train on, or ``train``: attempt files;
+- ``rows``: one or more frozen datasets to train on together, or ``train``:
+  attempt files;
 - ``eval``: attempt files, or a folder whose ``manifest.yaml`` lists them;
 - ``variants``: what to train (empty: every variant).
 
@@ -24,10 +25,12 @@ def read(path: Path) -> Manifest:
     evals = raw.get("eval") or []
     if isinstance(evals, str):  # a folder that lists its attempts
         evals = yaml.safe_load((ROOT / evals / "manifest.yaml").read_text())["eval"]
-    rows = ROOT / raw["rows"] if raw.get("rows") else None
-    if rows is not None and not (rows / "freeze.json").is_file():
-        raise ValueError(f"{rows} is not a frozen dataset")
-    if rows is not None and raw.get("train"):
+    named = raw.get("rows") or []
+    rows = [ROOT / p for p in ([named] if isinstance(named, str) else named)]
+    for directory in rows:
+        if not (directory / "freeze.json").is_file():
+            raise ValueError(f"{directory} is not a frozen dataset")
+    if rows and raw.get("train"):
         raise ValueError("a manifest trains on rows or on train attempts, not both")
     manifest = Manifest(
         path.resolve(),

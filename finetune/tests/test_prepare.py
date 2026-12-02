@@ -16,9 +16,9 @@ from tests.conftest import ATTEMPT, TemplateTokenizer
 POC_MANIFEST = ROOT / "finetune/manifests/poc.yaml"
 
 
-def frozen_dataset(tmp_path, monkeypatch, examples):
+def frozen_dataset(tmp_path, monkeypatch, examples, name="gemma"):
     """A frozen dataset the run can train from, under a temporary repository root."""
-    root = tmp_path / "datasets" / "gemma"
+    root = tmp_path / "datasets" / name
     folder = root / "rendered"
     folder.mkdir(parents=True)
     for student, rows in examples.items():
@@ -116,14 +116,32 @@ def test_prepare_trains_on_the_frozen_rows_and_records_their_revision(
     directory = frozen_dataset(tmp_path, monkeypatch, {"gemma-4-e4b": frozen_rows})
     variants = [Variant("gemma-4-e4b", Precision.LORA)]
 
-    session = prepare.prepare(tmp_path / "out", inputs, variants, 1, rows=directory)
+    session = prepare.prepare(tmp_path / "out", inputs, variants, 1, rows=[directory])
 
     train = (tmp_path / "out" / "data" / "gemma-4-e4b" / "train.jsonl").read_text()
     assert train == frozen_rows[0].to_json() + "\n"
     saved = json.loads((tmp_path / "out" / "session.json").read_text())
-    assert saved["data_source"] == str(directory)
-    assert saved["data_revision"] == session.data_revision
+    assert saved["data_sources"] == {str(directory): frozen.read(directory).revision}
+    assert saved["data_sources"] == session.data_sources
     assert (tmp_path / "out" / "data" / "gemma-4-e4b" / "eval.jsonl").read_text().strip()
+
+
+def test_prepare_trains_on_several_frozen_datasets_together(
+    tmp_path, monkeypatch, template_tokenizers
+):
+    poc = manifest.read(POC_MANIFEST)
+    inputs = Manifest(POC_MANIFEST, [], poc.eval[:1])
+    whole = [Row("whole.json", "scenario", "whole text", [(0, 5)])]
+    continued = [Row("continued.json", "scenario", "prefix then teacher", [(12, 19)])]
+    first = frozen_dataset(tmp_path, monkeypatch, {"gemma-4-e4b": whole}, "whole")
+    second = frozen_dataset(tmp_path, monkeypatch, {"gemma-4-e4b": continued}, "continued")
+    variants = [Variant("gemma-4-e4b", Precision.LORA)]
+
+    session = prepare.prepare(tmp_path / "out", inputs, variants, 1, rows=[first, second])
+
+    train = (tmp_path / "out" / "data" / "gemma-4-e4b" / "train.jsonl").read_text().splitlines()
+    assert [Row.from_json(line) for line in train] == whole + continued
+    assert list(session.data_sources) == [str(first), str(second)]
 
 
 def test_prepare_refuses_frozen_rows_without_the_needed_student(
@@ -135,7 +153,7 @@ def test_prepare_refuses_frozen_rows_without_the_needed_student(
 
     with pytest.raises(ValueError, match="no qwen35-4b rows"):
         prepare.prepare(
-            tmp_path / "out", inputs, [Variant("qwen35-4b", Precision.LORA)], 1, rows=directory
+            tmp_path / "out", inputs, [Variant("qwen35-4b", Precision.LORA)], 1, rows=[directory]
         )
 
 
@@ -145,7 +163,7 @@ RUNS = ROOT / "finetune/manifests"
 @pytest.mark.parametrize("teacher", ["qwen35-9b", "deepseek-flash"])
 def test_run_manifests_name_their_dataset_evaluation_and_models(teacher):
     run = manifest.read(RUNS / f"lora-{teacher}-data.yaml")
-    assert run.rows == ROOT / "finetune/datasets" / teacher
+    assert run.rows == [ROOT / "finetune/datasets" / teacher]
     assert run.train == []
     assert run.eval and all("validation/deepseek-flash" in str(p) for p in run.eval)
     assert [Variant.parse(v).student for v in run.variants] == sorted(CONFIG.students)
@@ -180,3 +198,17 @@ def test_manifest_refuses_rows_together_with_train_attempts(tmp_path):
 def test_without_variants_every_variant_is_trained():
     names = prepare.variant_names(manifest.read(POC_MANIFEST))
     assert names == [v.name for v in prepare.VARIANTS]
+
+
+@pytest.mark.parametrize(
+    ("name", "datasets"),
+    [
+        ("truncated", ["truncation/qwen35-9b"]),
+        ("continued", ["qwen35-9b", "continuation/qwen35-9b"]),
+    ],
+)
+def test_stopping_variant_manifests_name_their_frozen_datasets(name, datasets):
+    run = manifest.read(RUNS / f"lora-qwen35-9b-{name}.yaml")
+    assert run.rows == [ROOT / "finetune/datasets" / d for d in datasets]
+    assert [Variant.parse(v).student for v in run.variants] == sorted(CONFIG.students)
+    assert all(frozen.read(d).rows.keys() >= set(CONFIG.students) for d in run.rows)
