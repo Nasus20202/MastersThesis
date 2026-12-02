@@ -42,8 +42,8 @@ class Session:
 
     provenance: Provenance
     manifest: str  # relative to the repository
-    data_source: str | None  # frozen dataset rows, relative to the repository
-    data_revision: str | None  # the revision that covers those rows
+    # Frozen datasets trained on (relative to the repository) -> their revision.
+    data_sources: dict[str, str]
     variants: list[str]
     gpu: str | None
     steps: int | None  # a fixed step count instead of the configured epochs
