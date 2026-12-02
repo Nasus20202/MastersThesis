@@ -15,7 +15,7 @@ type Agent interface {
 }
 
 // Continuer is implemented by agents that can continue a recorded conversation
-// in a fresh cluster (the S2 training variant, #25).
+// in a fresh cluster (the continued-trajectories training variant, #25).
 type Continuer interface {
 	Continue(context.Context, string, common.Prefix) (common.Result, error)
 }
