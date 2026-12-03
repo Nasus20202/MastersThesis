@@ -46,8 +46,11 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	if err != nil {
 		return nil, err
 	}
-	return common.NewCondition("rag", client, append(tools, searchTool{search: search}), config, systemPrompt, nil)
+	return common.NewCondition("rag", client, append(tools, SearchTool(search)), config, systemPrompt, nil)
 }
+
+// SearchTool returns the search_docs tool over search.
+func SearchTool(search *Search) common.Tool { return searchTool{search: search} }
 
 type searchTool struct{ search *Search }
 
