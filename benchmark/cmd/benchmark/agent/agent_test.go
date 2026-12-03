@@ -24,6 +24,8 @@ func TestSelect(t *testing.T) {
 		{name: "rag", values: []string{"RAG"}, want: []Name{RAG}},
 		{name: "single", values: []string{"BASELINE"}, want: []Name{Baseline}},
 		{name: "skill", values: []string{"skill"}, want: []Name{Skill}},
+		{name: "harness", values: []string{"Harness"}, want: []Name{Harness}},
+		{name: "harness with rag", values: []string{"rag,harness"}, want: []Name{RAG, Harness}},
 		{name: "trimmed", values: []string{" prompt "}, want: []Name{Prompt}},
 		{name: "repeated", values: []string{"baseline", "prompt", "skill"}, want: []Name{Baseline, Prompt, Skill}},
 		{name: "comma-separated", values: []string{"baseline,prompt,skill"}, want: []Name{Baseline, Prompt, Skill}},
@@ -77,27 +79,35 @@ func TestNewFactoryConstructsSupportedAgents(t *testing.T) {
 	}
 }
 
-func TestNewFactoryRAGRequiresSearch(t *testing.T) {
+func TestNewFactorySearchAgentsRequireSearch(t *testing.T) {
 	t.Setenv("LLAMA_MODEL_NAME", "gemma-test")
-
-	factory, err := NewFactory(RAG, benchmarkconfig.Config{}, nil)
-	assert.Nil(t, factory)
-	assert.EqualError(t, err, "rag agent requires an opened retrieval index")
 
 	ctx := context.Background()
 	path := retrieval.IndexPath(t.TempDir(), retrieval.Windows)
-	_, err = retrieval.BuildIndex(ctx, path, []retrieval.Document{{Path: "docs/a.md", Title: "A", Text: "Body"}},
+	_, err := retrieval.BuildIndex(ctx, path, []retrieval.Document{{Path: "docs/a.md", Title: "A", Text: "Body"}},
 		retrieval.Windows, unitEmbedder{}, retrieval.IndexMetadata{MaxChunkBytes: 1536, WindowOverlap: 256})
 	require.NoError(t, err)
 	index, err := retrieval.OpenIndex(ctx, path)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = index.Close() })
 
-	factory, err = NewFactory(RAG, benchmarkconfig.Config{}, &ragagent.Search{Index: index, Embedder: unitEmbedder{}, Mode: retrieval.Lexical, TopK: 5, MaxBytes: 8192})
-	require.NoError(t, err)
-	agent, err := factory(baselineTestExecutor{})
-	require.NoError(t, err)
-	assert.NotNil(t, agent)
+	for _, name := range []Name{RAG, Harness} {
+		t.Run(string(name), func(t *testing.T) {
+			assert.True(t, NeedsSearch(name))
+			factory, err := NewFactory(name, benchmarkconfig.Config{}, nil)
+			assert.Nil(t, factory)
+			assert.EqualError(t, err, string(name)+" agent requires an opened retrieval index")
+
+			factory, err = NewFactory(name, benchmarkconfig.Config{}, &ragagent.Search{Index: index, Embedder: unitEmbedder{}, Mode: retrieval.Lexical, TopK: 5, MaxBytes: 8192})
+			require.NoError(t, err)
+			agent, err := factory(baselineTestExecutor{})
+			require.NoError(t, err)
+			assert.NotNil(t, agent)
+		})
+	}
+	for _, name := range []Name{Baseline, Prompt, Skill} {
+		assert.False(t, NeedsSearch(name))
+	}
 }
 
 func TestOpenSearchValidatesSettings(t *testing.T) {

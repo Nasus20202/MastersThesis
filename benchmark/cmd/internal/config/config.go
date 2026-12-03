@@ -54,10 +54,11 @@ type LoggingConfig struct {
 }
 
 type AgentsConfig struct {
-	Loop   LoopConfig        `yaml:"loop,omitempty"`
-	Prompt PromptAgentConfig `yaml:"prompt,omitempty"`
-	Skill  SkillAgentConfig  `yaml:"skill,omitempty"`
-	RAG    RAGAgentConfig    `yaml:"rag,omitempty"`
+	Loop    LoopConfig         `yaml:"loop,omitempty"`
+	Prompt  PromptAgentConfig  `yaml:"prompt,omitempty"`
+	Skill   SkillAgentConfig   `yaml:"skill,omitempty"`
+	RAG     RAGAgentConfig     `yaml:"rag,omitempty"`
+	Harness HarnessAgentConfig `yaml:"harness,omitempty"`
 }
 
 type LoopConfig struct {
@@ -76,6 +77,11 @@ type PromptAgentConfig struct {
 
 type RAGAgentConfig struct {
 	SystemPromptFile string `yaml:"system_prompt_file,omitempty"`
+}
+
+type HarnessAgentConfig struct {
+	SystemPromptFile string `yaml:"system_prompt_file,omitempty"`
+	SkillsDir        string `yaml:"skills_dir,omitempty"`
 }
 
 type SkillAgentConfig struct {
@@ -147,6 +153,8 @@ var pathFields = [][]string{
 	{"agents", "skill", "system_prompt_file"},
 	{"agents", "skill", "skills_dir"},
 	{"agents", "rag", "system_prompt_file"},
+	{"agents", "harness", "system_prompt_file"},
+	{"agents", "harness", "skills_dir"},
 	{"containers", "sandbox", "dockerfile"},
 	{"containers", "sandbox", "context"},
 	{"containers", "setup", "dockerfile"},

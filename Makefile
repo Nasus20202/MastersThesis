@@ -88,7 +88,7 @@ BENCHMARK_LLAMA := $(if $(or $(LLAMA_BASE_URL),$(filter openai,$(INFERENCE_PROVI
 EMBEDDING_START := $(if $(EMBEDDING_BASE_URL),,embedding-start)
 # The RAG agent embeds its search queries, so start the embedding service only
 # when it is selected.
-BENCHMARK_EMBEDDING := $(if $(filter all rag,$(subst $(comma), ,$(AGENT))),$(EMBEDDING_START))
+BENCHMARK_EMBEDDING := $(if $(filter all rag harness,$(subst $(comma), ,$(AGENT))),$(EMBEDDING_START))
 
 .DEFAULT_GOAL := help
 
@@ -131,7 +131,7 @@ help:
 		'LLAMA_DEVICE=NAME' 'llama.cpp server device: vulkan, cuda or cpu (default: vulkan).' \
 		'SCENARIO=PATH...' 'Select scenario directories/files; space-separated (default: scenarios/).' \
 		'VALIDATION=PATH...' 'Select validation directories/files; space-separated (default: scenarios/).' \
-		'AGENT=NAME[,NAME]' 'Select all, baseline, prompt, skill, or rag benchmark agents (default: all).' \
+		'AGENT=NAME[,NAME]' 'Select all, baseline, prompt, skill, rag, or harness benchmark agents (default: all, without harness).' \
 		'CONFIG=PATH' 'Overlay a benchmark YAML config file.' \
 		'TAG=SELECTOR' 'Filter scenarios by tag selector, e.g. difficulty=hard (default: none).' \
 		'REPEAT=N' 'Repeat each scenario or validation case (default: 1).' \

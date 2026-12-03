@@ -15,6 +15,7 @@ import (
 	rootagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/baseline"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
+	harnessagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/harness"
 	promptagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/prompt"
 	ragagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/rag"
 	skillagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/skill"
@@ -30,10 +31,18 @@ const (
 	Prompt   Name = "prompt"
 	Skill    Name = "skill"
 	RAG      Name = "rag"
+	Harness  Name = "harness"
 )
 
-// allAgents is the default selection and the expansion of "all".
+// allAgents is the default selection and the expansion of "all". The
+// Harness is selected only by name, so default runs stay as they were.
 var allAgents = []Name{Baseline, Prompt, Skill, RAG}
+
+// knownAgents are the names Select accepts besides "all".
+var knownAgents = append(slices.Clone(allAgents), Harness)
+
+// NeedsSearch reports whether an agent uses the retrieval index.
+func NeedsSearch(name Name) bool { return name == RAG || name == Harness }
 
 // Select parses repeated or comma-separated agent names; none selects all.
 func Select(values ...string) ([]Name, error) {
@@ -52,8 +61,8 @@ func Select(values ...string) ([]Name, error) {
 				return nil, errors.New("agent all cannot be combined with other agents")
 			}
 			return slices.Clone(allAgents), nil
-		case !slices.Contains(allAgents, name):
-			return nil, fmt.Errorf("unsupported agent %q; expected all, baseline, prompt, skill, or rag", item)
+		case !slices.Contains(knownAgents, name):
+			return nil, fmt.Errorf("unsupported agent %q; expected all, baseline, prompt, skill, rag, or harness", item)
 		case slices.Contains(selected, name):
 			return nil, fmt.Errorf("agent %q was selected more than once", name)
 		}
@@ -63,7 +72,7 @@ func Select(values ...string) ([]Name, error) {
 }
 
 // NewFactory builds the factory for one agent. search is required only for
-// the RAG agent; see OpenSearch.
+// the agents that use retrieval; see NeedsSearch and OpenSearch.
 func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragagent.Search) (rootagent.Factory, error) {
 	loopConfig, err := configuredLoopConfig(benchmarkConfig.Agents.Loop)
 	if err != nil {
@@ -105,6 +114,21 @@ func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragag
 		}
 		newAgent = func(client inference.Client, shell sandboxintegration.Executor) (rootagent.Agent, error) {
 			return ragagent.New(client, shell, loopConfig, systemPrompt, search)
+		}
+	case Harness:
+		if search == nil {
+			return nil, errors.New("harness agent requires an opened retrieval index")
+		}
+		systemPrompt, err := readSystemPrompt(benchmarkConfig.Agents.Harness.SystemPromptFile)
+		if err != nil {
+			return nil, err
+		}
+		var files fs.FS
+		if dir := strings.TrimSpace(benchmarkConfig.Agents.Harness.SkillsDir); dir != "" {
+			files = os.DirFS(dir)
+		}
+		newAgent = func(client inference.Client, shell sandboxintegration.Executor) (rootagent.Agent, error) {
+			return harnessagent.New(client, shell, loopConfig, systemPrompt, files, search)
 		}
 	default:
 		return nil, fmt.Errorf("unsupported agent %q", name)
