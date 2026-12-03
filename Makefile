@@ -16,7 +16,7 @@ override SCENARIO := scenarios/
 endif
 endif
 VALIDATION ?= $(SCENARIO)
-CORPUS ?= scenarios/
+CORPUS ?= scenarios/ scenarios-held-out/
 AGENT ?= all
 REPEAT ?= 1
 CONFIG ?=
@@ -240,7 +240,7 @@ benchmark-validate: registry-start
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/benchmark $(BENCHMARK_CONFIG_ARGS) $(BENCHMARK_VALIDATION_ARGS) $(BENCHMARK_TAG_ARGS) --parallel $(VALIDATION_PARALLEL) --repeat $(REPEAT)
 
 check-corpus:
-	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/benchmark --check-corpus $(CORPUS)
+	cd $(BENCHMARK_DIR) && for corpus in $(CORPUS); do $(GO) run ./cmd/benchmark --check-corpus $$corpus || exit 1; done
 
 benchmark-go-test:
 	cd $(BENCHMARK_DIR) && $(GO) test ./... -cover

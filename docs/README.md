@@ -4,7 +4,7 @@
 
 - [Research design](research-design.md) — research goal, questions, hypothesis, conditions, comparison principles and the development/final split.
 - [Benchmark](benchmark.md) — scenario contract and lifecycle, what each condition adds, execution limits, model visibility, scoring and repeated runs.
-- [Scenario catalogue](scenarios.md) — development scenarios with difficulty, setup, expected repair and grading (evaluator-only).
+- [Scenario catalogue](scenarios.md) — development and held-out scenarios with difficulty, setup, expected repair, grading and the disjointness of the two sets (evaluator-only).
 - [Technology stack](tech-stack.md) — runner, model serving locally and on Kaggle, models and sampling, retrieval, `kind` clusters and sandbox.
 - [Decision log](decision-log.md) — every research and technical decision with date, status and rationale; the only place open decisions are listed.
 - [Sources](sources.md) — technical documentation, papers and related work.

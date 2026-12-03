@@ -18,6 +18,12 @@ scenarios/<area>/<scenario-id>/
   kind/
 ```
 
+The held-out scenarios of the final experiment (D-044) use the same layout under
+`scenarios-held-out/<area>/<scenario-id>/` and carry the tag `set: held-out`.
+No command selects them by default: they run only when named explicitly, for
+example `make benchmark-validate SCENARIO=scenarios-held-out/`. No agent or
+model runs on them before the final experiment.
+
 ```yaml
 id: example-incident
 title: Example technical incident
