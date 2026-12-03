@@ -1,10 +1,11 @@
-# Development scenario catalogue
+# Scenario catalogue
 
 Evaluator-only. This file records scenario states, expected repairs and grading.
 It must never be exposed to a model, used as retrieval context, or included in
-fine-tuning data. It covers the 46 development scenarios; the held-out scenarios
-of the final experiment (D-044) are not written yet. The runner exposes only the `task` field from each
-`benchmark/scenarios/<id>/scenario.yaml`.
+fine-tuning data. It covers the 46 development scenarios and, in
+[Held-out set](#held-out-set), the 24 held-out scenarios of the final
+experiment (D-044). The runner exposes only the `task` field from each
+`scenario.yaml`.
 
 The contract, lifecycle, visibility rules and scoring are in
 [benchmark.md](benchmark.md). Open decisions are recorded only in the
@@ -229,3 +230,125 @@ rather than read off (D-051).
 
 - **`image-pull-failure`** — defined under Images.
 - **`basic-deploy-service`** — **Fault:** empty namespace. **Fix:** deploy a workload and expose it with a ClusterIP Service. **Grade:** Deployment ready [1]; service responds [1]. **Note:** sanity check for the constructive harness.
+
+## Held-out set
+
+The 24 scenarios of the final experiment, under
+`benchmark/scenarios-held-out/<area>/<id>/` with the tag `set: held-out`
+(D-044, D-066). Their faults do not occur in the development set. No agent or
+model ran on them before the final experiment: the validation cases are the
+only evidence that each fault is real and each repair works, and the difficulty
+labels are design guesses. A scenario that turns out trivial or unsolved stays
+in the set and in the main result (D-065). The task wording may name a limit the repair must keep, because a
+limit the agent is not told about cannot be graded fairly.
+
+### Held-out index
+
+Floor is the score of the broken (or untouched) state with no repair: a
+criterion that only checks a limit the agent must keep already passes before
+any change. Full success is 0 in every broken state. The mean floor over the 24
+scenarios is 0.19.
+
+| #   | Scenario                                                                                                                     | Area          | Type | Diff | Know | Floor |
+| --- | ---------------------------------------------------------------------------------------------------------------------------- | ------------- | ---- | ---- | ---- | ----- |
+| 1   | [`deployment-paused-rollout`](../benchmark/scenarios-held-out/workloads/deployment-paused-rollout/scenario.yaml)             | workloads     | T    | E    | G    | 0     |
+| 2   | [`pdb-min-available`](../benchmark/scenarios-held-out/workloads/pdb-min-available/scenario.yaml)                             | workloads     | C    | M    | D    | 1/3   |
+| 3   | [`statefulset-partition-stale`](../benchmark/scenarios-held-out/workloads/statefulset-partition-stale/scenario.yaml)         | workloads     | T    | H    | D    | 1/3   |
+| 4   | [`init-container-order`](../benchmark/scenarios-held-out/pods/init-container-order/scenario.yaml)                            | pods          | T    | M    | D    | 0     |
+| 5   | [`downward-api-env`](../benchmark/scenarios-held-out/pods/downward-api-env/scenario.yaml)                                    | pods          | C    | E    | D    | 1/3   |
+| 6   | [`job-active-deadline`](../benchmark/scenarios-held-out/lifecycle/job-active-deadline/scenario.yaml)                         | lifecycle     | T    | E    | G    | 1/3   |
+| 7   | [`emptydir-sizelimit-eviction`](../benchmark/scenarios-held-out/lifecycle/emptydir-sizelimit-eviction/scenario.yaml)         | lifecycle     | T    | H    | M    | 1/3   |
+| 8   | [`image-pull-never`](../benchmark/scenarios-held-out/images/image-pull-never/scenario.yaml)                                  | images        | T    | E    | G    | 1/3   |
+| 9   | [`priorityclass-missing`](../benchmark/scenarios-held-out/scheduling/priorityclass-missing/scenario.yaml)                    | scheduling    | T    | E    | D    | 0     |
+| 10  | [`node-cordoned`](../benchmark/scenarios-held-out/scheduling/node-cordoned/scenario.yaml)                                    | scheduling    | T    | M    | G    | 0     |
+| 11  | [`hostport-conflict`](../benchmark/scenarios-held-out/scheduling/hostport-conflict/scenario.yaml)                            | scheduling    | T    | M    | D    | 1/3   |
+| 12  | [`service-selector-mismatch`](../benchmark/scenarios-held-out/networking/service-selector-mismatch/scenario.yaml)            | networking    | T    | E    | G    | 0     |
+| 13  | [`service-externalname`](../benchmark/scenarios-held-out/networking/service-externalname/scenario.yaml)                      | networking    | C    | M    | D    | 1/3   |
+| 14  | [`hostnetwork-dns-policy`](../benchmark/scenarios-held-out/networking/hostnetwork-dns-policy/scenario.yaml)                  | networking    | T    | H    | M    | 1/3   |
+| 15  | [`pv-released-claimref`](../benchmark/scenarios-held-out/storage/pv-released-claimref/scenario.yaml)                         | storage       | T    | H    | D    | 0     |
+| 16  | [`pvc-dynamic-mount`](../benchmark/scenarios-held-out/storage/pvc-dynamic-mount/scenario.yaml)                               | storage       | C    | E    | D    | 0     |
+| 17  | [`secret-file-volume`](../benchmark/scenarios-held-out/configuration/secret-file-volume/scenario.yaml)                       | configuration | C    | M    | D    | 1/3   |
+| 18  | [`secret-double-encoded`](../benchmark/scenarios-held-out/configuration/secret-double-encoded/scenario.yaml)                 | configuration | T    | M    | G    | 0     |
+| 19  | [`rolebinding-subject-namespace`](../benchmark/scenarios-held-out/authorization/rolebinding-subject-namespace/scenario.yaml) | authorization | T    | M    | D    | 1/3   |
+| 20  | [`cluster-scoped-read`](../benchmark/scenarios-held-out/authorization/cluster-scoped-read/scenario.yaml)                     | authorization | T    | H    | D    | 1/3   |
+| 21  | [`seccomp-profile-missing`](../benchmark/scenarios-held-out/security/seccomp-profile-missing/scenario.yaml)                  | security      | T    | M    | D    | 1/3   |
+| 22  | [`serviceaccount-missing`](../benchmark/scenarios-held-out/security/serviceaccount-missing/scenario.yaml)                    | security      | T    | E    | G    | 0     |
+| 23  | [`resourcequota-create`](../benchmark/scenarios-held-out/governance/resourcequota-create/scenario.yaml)                      | governance    | C    | M    | M    | 0     |
+| 24  | [`admission-policy-label`](../benchmark/scenarios-held-out/governance/admission-policy-label/scenario.yaml)                  | governance    | T    | H    | V    | 1/3   |
+
+### Held-out coverage
+
+| Dimension  | Distribution                                                                                 |
+| ---------- | -------------------------------------------------------------------------------------------- |
+| Task type  | 18 troubleshooting (T) / 6 constructive (C)                                                  |
+| Knowledge  | 13 documentation-dependent (D) / 7 general (G) / 3 multi-source (M) / 1 version-specific (V) |
+| Difficulty | 8 easy (E) / 10 medium (M) / 6 hard (H); no anchors                                          |
+| Profile    | 24 default                                                                                   |
+
+The knowledge tags follow the development set's use: general when the error
+and common Kubernetes knowledge are enough, multi-source when the repair
+combines two subsystems, version-specific when the needed API is recent
+(ValidatingAdmissionPolicy is stable only from v1.30). `api` and `resources`
+have no held-out scenario of their own; `emptydir-sizelimit-eviction` and
+`resourcequota-create` touch resources.
+
+### Disjointness from the development set
+
+Each held-out fault is compared with its most similar development scenario.
+
+| Held-out                        | Closest development scenario   | Why the root cause differs                                                |
+| ------------------------------- | ------------------------------ | ------------------------------------------------------------------------- |
+| `deployment-paused-rollout`     | `rollback-bad-release`         | the rollout is paused, not a bad revision                                 |
+| `pdb-min-available`             | none                           | no development scenario uses disruption budgets                           |
+| `statefulset-partition-stale`   | `statefulset-headless-service` | a rolling-update partition holds Pods back; the Pods are Ready            |
+| `init-container-order`          | `sidecar-shared-volume`        | init containers run in the wrong order, not a missing writer              |
+| `downward-api-env`              | none                           | no development scenario uses the Downward API                             |
+| `job-active-deadline`           | `job-backoff-exhausted`        | a deadline kills working Pods; no retries are exhausted                   |
+| `emptydir-sizelimit-eviction`   | `oom-memory-limit`             | eviction for local storage, not a memory kill                             |
+| `image-pull-never`              | `stale-image-ifnotpresent`     | the pull policy forbids pulling; no stale layers                          |
+| `priorityclass-missing`         | `node-selector-no-match`       | admission rejects the Pods; nothing is Pending                            |
+| `node-cordoned`                 | `taint-toleration-placement`   | the node is cordoned and is fixed on the node, not in the workload        |
+| `hostport-conflict`             | `antiaffinity-unschedulable`   | a host-port clash, not an anti-affinity rule                              |
+| `service-selector-mismatch`     | `service-targetport-mismatch`  | no endpoints at all, rather than endpoints on the wrong port              |
+| `service-externalname`          | `headless-service-dns`         | an alias for a name outside the namespace, not per-Pod DNS                |
+| `hostnetwork-dns-policy`        | `dns-name-resolution`          | the Pod's DNS policy is wrong for host networking; the name is right      |
+| `pv-released-claimref`          | `bind-precreated-pv`           | the volume is Released and still names a deleted claim                    |
+| `pvc-dynamic-mount`             | `bind-precreated-pv`           | dynamic provisioning from the default class, no static volume             |
+| `secret-file-volume`            | `secret-ref-mismatch`          | constructive: a single key as a file with a file mode                     |
+| `secret-double-encoded`         | `secret-ref-mismatch`          | the reference is right; the stored value is encoded twice                 |
+| `rolebinding-subject-namespace` | `missing-rbac-binding`         | the binding exists but names the account in the wrong namespace           |
+| `cluster-scoped-read`           | `missing-rbac-binding`         | a Role cannot grant a cluster-scoped resource; needs a ClusterRole        |
+| `seccomp-profile-missing`       | `psa-restricted-namespace`     | the runtime cannot load a Localhost profile; admission accepts the Pod    |
+| `serviceaccount-missing`        | `automount-token-disabled`     | the account does not exist, so no Pod is created                          |
+| `resourcequota-create`          | `resourcequota-blocked`        | constructive: under a CPU quota, Pods without CPU requests are refused    |
+| `admission-policy-label`        | `psa-restricted-namespace`     | a ValidatingAdmissionPolicy with a label rule, not Pod Security Admission |
+
+### Held-out detail
+
+Weights are in brackets. A partial-repair case of each scenario's
+`validation.yaml` shows the shortcut the limit criterion is there to catch.
+
+- **`deployment-paused-rollout`** — **Fault:** Deployment paused, then its env changed; Pods keep the old value. **Fix:** `rollout resume`. **Grade:** rollout not paused [1]; Pods run the current config [2]. **Shortcut:** reverting the config scores 1/3.
+- **`pdb-min-available`** — **Task:** a PodDisruptionBudget so evictions never leave fewer than two ready replicas, one at a time still allowed. **Fix:** PDB with `minAvailable: 2` on the three replicas. **Grade:** one eviction allowed [1]; a second refused [2]. **Shortcut:** a budget that blocks all evictions scores 2/3.
+- **`statefulset-partition-stale`** — **Fault:** `rollingUpdate.partition` keeps the low-ordinal Pods on the old revision, even after restarts. **Fix:** partition 0. **Grade:** all Pods current [2]; StatefulSet ready [1].
+- **`init-container-order`** — **Fault:** a new revision puts the init container that needs a file before the one that writes it. **Fix:** restore the order (`rollout undo` or reorder). **Grade:** rollout complete [2]; all startup steps kept [1]. **Shortcut:** dropping the migrate step scores 2/3.
+- **`downward-api-env`** — **Task:** `POD_NAME` and `POD_NAMESPACE` from the Pod's own fields. **Fix:** `fieldRef` env vars. **Grade:** Deployment available [1]; values match each Pod [2]. **Shortcut:** fixed values score 1/3.
+- **`job-active-deadline`** — **Fault:** `activeDeadlineSeconds` shorter than the work. **Fix:** recreate the Job with a longer deadline. **Grade:** Job complete [2]; work unchanged [1]. **Shortcut:** less work scores 2/3.
+- **`emptydir-sizelimit-eviction`** — **Fault:** the cache writes more than its `emptyDir` `sizeLimit`; Pods are evicted 40 to 60 s after start. **Fix:** a limit that fits the cache (128Mi). **Grade:** the current revision runs without eviction for 100 s [2]; a size limit kept [1]. **Shortcut:** removing the limit scores 2/3.
+- **`image-pull-never`** — **Fault:** `imagePullPolicy: Never` with an image not on the node. **Fix:** `IfNotPresent` or `Always`. **Grade:** report available [2]; image unchanged [1].
+- **`priorityclass-missing`** — **Fault:** the Pods name a PriorityClass that does not exist, so admission rejects them. **Fix:** create the PriorityClass. **Grade:** Deployment available [2]; priority kept [1]. **Shortcut:** dropping the priority scores 2/3.
+- **`node-cordoned`** — **Fault:** the node is cordoned; the scale-up Pods stay Pending. **Fix:** `uncordon`. **Grade:** four replicas available [2]; node schedulable [1]. **Shortcut:** tolerating the cordon taint scores 2/3.
+- **`hostport-conflict`** — **Fault:** two replicas request the same `hostPort` on the one node. **Fix:** remove the `hostPort`; the Service serves. **Grade:** two replicas running [2]; Service responds [1]. **Shortcut:** one replica scores 1/3. **Note:** the corpus covers this only through the scheduler's `NodePorts` filter and DaemonSet host ports.
+- **`service-selector-mismatch`** — **Fault:** the Service selector matches no Pod. **Fix:** correct the selector. **Grade:** ready endpoints [1]; Service responds [1].
+- **`service-externalname`** — **Task:** make `payments-api.vendor.svc.cluster.local` reachable as `payments` in `default`. **Fix:** an `ExternalName` Service. **Grade:** provider reachable [2]; no copy of the provider [1]. **Shortcut:** running a copy scores 2/3.
+- **`hostnetwork-dns-policy`** — **Fault:** a `hostNetwork` Pod with the default DNS policy cannot resolve cluster Services. **Fix:** `dnsPolicy: ClusterFirstWithHostNet`. **Grade:** probe reaches the backend [2]; host network kept [1]. **Shortcut:** leaving host networking scores 2/3.
+- **`pv-released-claimref`** — **Fault:** a Retain PV is Released and its `claimRef` names a deleted claim; the new claim stays Pending. **Fix:** remove the `claimRef`. **Grade:** archive running [2]; archived records kept [1]. **Shortcut:** a new empty volume scores 2/3.
+- **`pvc-dynamic-mount`** — **Task:** 1Gi from the default class at the data path, surviving Pod replacement. **Fix:** a PVC mounted there. **Grade:** claim mounted [1]; data survives replacement [2]. **Shortcut:** an `emptyDir` scores 0.
+- **`secret-file-volume`** — **Task:** `/etc/app/token` from the Secret's `token` key, mode 0400, no other key visible. **Fix:** a Secret volume with `items` and `mode`. **Grade:** token file correct [2]; only that key exposed [1]. **Shortcut:** mounting the whole Secret scores 2/3.
+- **`secret-double-encoded`** — **Fault:** the rotated password is base64-encoded twice. **Fix:** store it once-encoded and restart. **Grade:** Deployment available [2]; Secret value correct [1].
+- **`rolebinding-subject-namespace`** — **Fault:** the RoleBinding names the ServiceAccount in the wrong namespace. **Fix:** correct the subject namespace. **Grade:** reporter can list Pods [2]; least privilege [1]. **Shortcut:** cluster-admin scores 2/3.
+- **`cluster-scoped-read`** — **Fault:** the app lists Nodes with only a namespaced Role. **Fix:** a ClusterRole and ClusterRoleBinding for reading Nodes. **Grade:** can list Nodes [2]; least privilege [1]. **Shortcut:** cluster-admin scores 2/3.
+- **`seccomp-profile-missing`** — **Fault:** the Pods ask for a `Localhost` seccomp profile file that is not on the node; containers fail to create. **Fix:** `RuntimeDefault` (or a profile that exists). **Grade:** rollout complete [2]; seccomp enforced [1]. **Shortcut:** `Unconfined` scores 2/3.
+- **`serviceaccount-missing`** — **Fault:** the Pods name a ServiceAccount that does not exist. **Fix:** create it. **Grade:** Deployment available [2]; ServiceAccount kept [1]. **Shortcut:** the default account scores 2/3.
+- **`resourcequota-create`** — **Task:** at most 10 Pods and 2 CPUs of requests in `shop`, the app still running and redeployable. **Fix:** add CPU requests to the app, then the quota. **Grade:** quota limits [1]; app redeploys [2]. **Shortcut:** the quota alone scores 1/3, because Pods without CPU requests are then refused.
+- **`admission-policy-label`** — **Fault:** a ValidatingAdmissionPolicy requires a team label; the new Pods lack it, so the rollout stalls. **Fix:** label the Pod template `team: payments`. **Grade:** rollout complete [2]; policy unchanged [1]. **Shortcut:** unlabelling the namespace to escape the binding scores 2/3.

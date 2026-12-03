@@ -12,7 +12,7 @@ The benchmark uses reproducible Kubernetes operational tasks in local `kind` clu
 
 A scenario requires the model to inspect or modify an observable system state. Knowledge questions without an executable environment are outside the scope.
 
-There are two scenario sets (D-044). The development set is used to build and tune the conditions and to train the fine-tuning adapters; it is catalogued in [scenarios.md](scenarios.md). The held-out set contains faults that do not occur in the development set, is never run by an agent before the final experiment, and gives the official result. The split is described in [research-design.md](research-design.md).
+There are two scenario sets (D-044). The development set is used to build and tune the conditions and to train the fine-tuning adapters; it is catalogued in [scenarios.md](scenarios.md). The held-out set has 24 scenarios whose faults do not occur in the development set (D-066). It lives in `benchmark/scenarios-held-out/`, is never run by an agent before the final experiment, and gives the official result; it is catalogued in [scenarios.md](scenarios.md#held-out-set). The split is described in [research-design.md](research-design.md).
 
 Changes to the benchmark scope are recorded in the [decision log](decision-log.md).
 
