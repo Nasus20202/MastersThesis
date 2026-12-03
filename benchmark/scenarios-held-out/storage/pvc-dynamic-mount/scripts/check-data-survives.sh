@@ -3,7 +3,7 @@ set -eu
 
 kubectl rollout status deployment/app --timeout=90s >/dev/null
 marker="grader-$(date +%s)"
-pod="$(kubectl get pods -l app=app --field-selector=status.phase=Running -o jsonpath='{.items[0].metadata.name}')"
+pod="$(kubectl get pods -l app=app --field-selector=status.phase=Running -o jsonpath='{range .items[*]}{.metadata.name} {.metadata.deletionTimestamp}{"\n"}{end}' | awk 'NF == 1 { print $1; exit }')"
 kubectl exec "$pod" -c app -- sh -c "mkdir -p /usr/share/nginx/html/data && echo $marker > /usr/share/nginx/html/data/grader-marker"
 kubectl delete pod "$pod" --wait=true >/dev/null
 
