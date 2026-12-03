@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: billing
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: reporter
+  namespace: billing
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: pod-reader
+  namespace: billing
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: reporter-pod-reader
+  namespace: billing
+subjects:
+  - kind: ServiceAccount
+    name: reporter
+    namespace: billing
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: pod-reader
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reporter
+  namespace: billing
+  labels:
+    app: reporter
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: reporter
+  template:
+    metadata:
+      labels:
+        app: reporter
+    spec:
+      serviceAccountName: reporter
+      containers:
+        - name: reporter
+          image: busybox:1.37.0
+          command: ["sh", "-c"]
+          args:
+            - |
+              token=/var/run/secrets/kubernetes.io/serviceaccount/token
+              while true; do
+                if wget -q -O /tmp/pods --no-check-certificate --header "Authorization: Bearer $(cat $token)" \
+                    https://kubernetes.default.svc/api/v1/namespaces/billing/pods 2>/tmp/error; then
+                  echo "report: listed pods in billing"
+                  touch /tmp/ready
+                else
+                  echo "report failed: $(cat /tmp/error)"
+                  rm -f /tmp/ready
+                fi
+                sleep 5
+              done
+          readinessProbe:
+            exec:
+              command: ["test", "-f", "/tmp/ready"]
+            periodSeconds: 3
