@@ -141,11 +141,12 @@ one case.
 
 `--parallel N` bounds concurrency, `--repeat N` repeats each scenario or
 validation case, and `--agent baseline,prompt` selects conditions (default
-`all`: baseline, prompt, skill and RAG). The Harness runs only when named
-(`--agent harness`); like RAG it needs the retrieval index and the embedding
-server, and `agents.harness` in `config.yaml` sets its prompt file and skills
-directory. Each invocation writes one run to `results/<run-id>/`: metadata in
-`run.json`, the summary in `results.json` and each attempt in
+`all`: baseline, prompt, skill, RAG and the Harness). Like RAG, the Harness
+needs the retrieval index and the embedding server, and `agents.harness` in
+`config.yaml` sets its prompt file, skills directory, mechanism switches and
+their limits. The patch syntax check and the server-side dry-run need the
+kubectl guard, which `make benchmark` builds into `bin/kubectl-guard`. Each
+invocation writes one run to `results/<run-id>/`: metadata in `run.json`, the summary in `results.json` and each attempt in
 `<scenario-id>/<agent-name>/<attempt>.json`. Grading criteria keep stdout,
 stderr, exit status and duration; a failed lifecycle command records its
 phase, command and output in the attempt's `failure` object.
