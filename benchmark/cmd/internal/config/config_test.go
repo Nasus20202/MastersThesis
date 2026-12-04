@@ -81,13 +81,11 @@ func TestLoadRejectsMalformedAndMissingFiles(t *testing.T) {
 	})
 }
 
-func TestHarnessAblationOverlaySwitchesEveryMechanismOff(t *testing.T) {
-	full, err := Load("../../../config.yaml")
+func TestDefaultConfigRunsTheFullHarnessWithTheLimitsOfD067(t *testing.T) {
+	config, err := Load("../../../config.yaml")
 	require.NoError(t, err)
-	assert.Equal(t, HarnessMechanismsConfig{CheckBeforeFinishing: true, PatchSyntaxCheck: true, ServerDryRun: true, RolloutWait: true, Inspect: true, LoopNotice: true}, full.Agents.Harness.Mechanisms)
-
-	ablation, err := Load("../../../config.yaml", "../../../config-harness-ablation.yaml")
-	require.NoError(t, err)
-	assert.Equal(t, HarnessMechanismsConfig{}, ablation.Agents.Harness.Mechanisms)
-	assert.Equal(t, full.Agents.Harness.SystemPromptFile, ablation.Agents.Harness.SystemPromptFile)
+	assert.Equal(t, HarnessMechanismsConfig{CheckBeforeFinishing: true, PatchSyntaxCheck: true, ServerDryRun: true, RolloutWait: true, Inspect: true, LoopNotice: true}, config.Agents.Harness.Mechanisms)
+	assert.Equal(t, HarnessLimitsConfig{
+		CheckMaxFirings: 2, CheckMaxBytes: 2048, CheckMinAgeSeconds: 60, CheckTimeoutSeconds: 30, LoopNoticeRepeats: 3,
+	}, config.Agents.Harness.Limits)
 }
