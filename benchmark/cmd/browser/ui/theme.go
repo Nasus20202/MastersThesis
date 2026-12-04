@@ -44,6 +44,7 @@ var (
 	BadgeDanger  = lipgloss.NewStyle().Bold(true).Foreground(Ink).Background(Red).Padding(0, 1)
 	BadgeRunning = lipgloss.NewStyle().Bold(true).Foreground(Ink).Background(Blue).Padding(0, 1)
 	BadgeNeutral = lipgloss.NewStyle().Bold(true).Foreground(Text).Background(Border).Padding(0, 1)
+	BadgeHarness = lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("231")).Background(Accent).Padding(0, 1)
 )
 
 // Button renders a clickable control such as [× close].

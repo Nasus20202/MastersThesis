@@ -12,6 +12,7 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/browser/components"
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/browser/model"
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/browser/ui"
+	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
 )
 
 type View struct {
@@ -109,7 +110,11 @@ func (v *View) buildChatLayout(route *Route, width int) (components.Layout, bool
 		return components.Layout{}, false
 	}
 	renderer := v.md(max(20, width-8))
-	return components.Build(attempt.Benchmark.Agent.Messages, route.Cursor, route.Expanded, renderer, width), true
+	var firings []common.Firing
+	if harness := attempt.Benchmark.Agent.Harness; harness != nil {
+		firings = harness.Firings
+	}
+	return components.Build(attempt.Benchmark.Agent.Messages, firings, route.Cursor, route.Expanded, renderer, width), true
 }
 
 func expandedKey(expanded map[int]bool) string {
