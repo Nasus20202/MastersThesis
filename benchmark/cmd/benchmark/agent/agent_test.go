@@ -19,8 +19,8 @@ func TestSelect(t *testing.T) {
 		values []string
 		want   []Name
 	}{
-		{name: "default", want: []Name{Baseline, Prompt, Skill, RAG}},
-		{name: "all", values: []string{"all"}, want: []Name{Baseline, Prompt, Skill, RAG}},
+		{name: "default", want: []Name{Baseline, Prompt, Skill, RAG, Harness}},
+		{name: "all", values: []string{"all"}, want: []Name{Baseline, Prompt, Skill, RAG, Harness}},
 		{name: "rag", values: []string{"RAG"}, want: []Name{RAG}},
 		{name: "single", values: []string{"BASELINE"}, want: []Name{Baseline}},
 		{name: "skill", values: []string{"skill"}, want: []Name{Skill}},

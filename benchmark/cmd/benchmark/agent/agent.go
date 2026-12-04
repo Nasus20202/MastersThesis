@@ -34,12 +34,9 @@ const (
 	Harness  Name = "harness"
 )
 
-// allAgents is the default selection and the expansion of "all". The
-// Harness is selected only by name, so default runs stay as they were.
-var allAgents = []Name{Baseline, Prompt, Skill, RAG}
-
-// knownAgents are the names Select accepts besides "all".
-var knownAgents = append(slices.Clone(allAgents), Harness)
+// allAgents is the default selection and the expansion of "all": every
+// condition.
+var allAgents = []Name{Baseline, Prompt, Skill, RAG, Harness}
 
 // NeedsSearch reports whether an agent uses the retrieval index.
 func NeedsSearch(name Name) bool { return name == RAG || name == Harness }
@@ -61,7 +58,7 @@ func Select(values ...string) ([]Name, error) {
 				return nil, errors.New("agent all cannot be combined with other agents")
 			}
 			return slices.Clone(allAgents), nil
-		case !slices.Contains(knownAgents, name):
+		case !slices.Contains(allAgents, name):
 			return nil, fmt.Errorf("unsupported agent %q; expected all, baseline, prompt, skill, rag, or harness", item)
 		case slices.Contains(selected, name):
 			return nil, fmt.Errorf("agent %q was selected more than once", name)
