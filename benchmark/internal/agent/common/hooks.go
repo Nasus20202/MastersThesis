@@ -10,13 +10,10 @@ import (
 // Hooks change the loop for the Harness condition (D-048). The zero value
 // leaves the loop exactly as the other conditions run it.
 type Hooks struct {
-	// Start runs once when the attempt starts, after the scenario's setup and
-	// before the first model call.
+	// Start runs once, after the scenario's setup and before the first model call.
 	Start func(time.Time)
-	// BeforeStop runs when the model replies without a tool call and a stop
-	// finish reason while turns and tool calls remain. Non-empty text is sent
-	// as a user message and the attempt continues; the message is not a turn,
-	// the model's answer to it is.
+	// BeforeStop runs when the model stops while turns remain. Non-empty text
+	// is sent as a user message and the attempt continues.
 	BeforeStop func(context.Context) string
 	// Recorder collects every mechanism firing into Result.Harness.
 	Recorder *Recorder
@@ -36,15 +33,13 @@ type MechanismEvidence struct {
 	Firings []Firing       `json:"firings"`
 }
 
-// Recorder collects the mechanism firings of one attempt. It is safe for
-// concurrent use.
+// Recorder collects the mechanism firings of one attempt.
 type Recorder struct {
 	mu       sync.Mutex
 	evidence MechanismEvidence
 }
 
-// NewRecorder returns a recorder that reports the given mechanisms with a
-// count, zero when they never fire.
+// NewRecorder counts the given mechanisms from zero, so unfired ones are recorded.
 func NewRecorder(mechanisms ...string) *Recorder {
 	counts := make(map[string]int, len(mechanisms))
 	for _, mechanism := range mechanisms {
@@ -61,7 +56,6 @@ func (r *Recorder) Fire(ctx context.Context, mechanism, text string) {
 	r.evidence.Firings = append(r.evidence.Firings, Firing{Mechanism: mechanism, Turn: TurnFrom(ctx), Text: text})
 }
 
-// Firings returns the firings recorded so far.
 func (r *Recorder) Firings() []Firing {
 	return r.snapshot().Firings
 }

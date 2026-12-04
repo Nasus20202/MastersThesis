@@ -17,9 +17,7 @@ import (
 )
 
 // Mechanism A, the check before finishing (D-048, D-067): when the model
-// stops, the cluster is read with the agent's own kubectl and any unready
-// state is listed as facts. It reads only the cluster, never scenario files.
-// Its limits come from the config (CheckLimits).
+// stops, unready cluster state is listed as facts. It never reads scenario files.
 const (
 	checkMechanism    = "check_before_finishing"
 	checkIntro        = "Before you finish, the cluster shows:\n"
@@ -84,8 +82,7 @@ func formatCheck(observations []string, maxBytes int) string {
 	return checkIntro + lines.String() + checkEnding
 }
 
-// observe lists unready state in all namespaces. A query that fails is
-// skipped: the check reports what it can read and invents nothing.
+// observe lists unready state in all namespaces; a query that fails is skipped.
 func (c *finishCheck) observe(ctx context.Context) []string {
 	var observations []string
 	var deployments appsv1.DeploymentList
@@ -143,8 +140,7 @@ func appendIf(observations []string, observation string) []string {
 
 func key(meta metav1.ObjectMeta) string { return meta.Namespace + "/" + meta.Name }
 
-// replicas is a Deployment's or StatefulSet's requested count; Kubernetes
-// defaults a missing one to 1.
+// replicas defaults a missing count to 1, as Kubernetes does.
 func replicas(requested *int32) int32 {
 	if requested == nil {
 		return 1
@@ -156,10 +152,9 @@ func (c *finishCheck) kubectl(ctx context.Context, args ...string) ([]byte, bool
 	return kubectl(ctx, c.shell, args...)
 }
 
-// kubectl runs the real kubectl in the sandbox through a login shell, like the
-// agent's bash tool, so it sees the same environment. Arguments, which may
-// come from the model, are passed as positional parameters, never as shell
-// text. It returns standard output, or standard error when kubectl fails.
+// kubectl runs kubectl in the sandbox like the bash tool does. Arguments are
+// passed as positional parameters, never as shell text. It returns standard
+// output, or standard error when kubectl fails.
 func kubectl(ctx context.Context, shell common.Shell, args ...string) ([]byte, bool) {
 	result, err := shell.Exec(ctx, command.Spec{Program: "bash", Args: append([]string{"-lc", `kubectl "$@"`, "kubectl"}, args...)})
 	if err != nil || result.ExitCode != 0 {
@@ -168,7 +163,6 @@ func kubectl(ctx context.Context, shell common.Shell, args ...string) ([]byte, b
 	return []byte(result.Stdout), true
 }
 
-// list reads one resource in all namespaces into list.
 func (c *finishCheck) list(ctx context.Context, resource string, list any) bool {
 	output, ok := c.kubectl(ctx, "get", resource, "--all-namespaces", "-o", "json")
 	return ok && json.Unmarshal(output, list) == nil
@@ -223,10 +217,9 @@ func jobObservation(job batchv1.Job) string {
 	return ""
 }
 
-// warningEvents lists the Warning events that happened since the attempt
-// started, once per object and reason, whose object still exists. Events of
-// the cluster's boot and of the scenario's setup are older and left out; a
-// fault that keeps recurring is reported, since each repeat renews its time.
+// warningEvents lists, once per object and reason, the Warning events since
+// the attempt started whose object still exists. A recurring fault renews its
+// time, so it is reported.
 func (c *finishCheck) warningEvents(ctx context.Context) []string {
 	var events corev1.EventList
 	output, ok := c.kubectl(ctx, "get", "events", "--all-namespaces", "--field-selector", "type=Warning", "-o", "json")
@@ -237,7 +230,7 @@ func (c *finishCheck) warningEvents(ctx context.Context) []string {
 	exists := map[string]bool{}
 	var observations []string
 	for _, event := range events.Items {
-		// Event times have whole seconds, so the start is cut to its second.
+		// Event times have whole seconds.
 		if last := lastSeen(event); last.IsZero() || last.Before(c.start.Truncate(time.Second)) {
 			continue
 		}
@@ -263,8 +256,8 @@ func (c *finishCheck) warningEvents(ctx context.Context) []string {
 	return observations
 }
 
-// lastSeen is when an event last happened; which field holds it depends on
-// the API version that recorded the event.
+// lastSeen is when an event last happened; the field depends on the API
+// version that recorded it.
 func lastSeen(event corev1.Event) time.Time {
 	switch {
 	case event.Series != nil && !event.Series.LastObservedTime.IsZero():
@@ -276,8 +269,8 @@ func lastSeen(event corev1.Event) time.Time {
 	}
 }
 
-// exists reports whether an object can still be read. Only a NotFound answer
-// counts as gone: an object the check cannot read is kept.
+// exists reports false only when kubectl answers NotFound.
+
 func (c *finishCheck) exists(ctx context.Context, kind, name, namespace string) bool {
 	output, ok := c.kubectl(ctx, "get", kind, name, "-n", namespace, "-o", "name")
 	return ok || !strings.Contains(string(output), "NotFound")
