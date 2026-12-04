@@ -70,6 +70,9 @@ export EMBEDDING_MODEL_SHA256 EMBEDDING_MODEL_NAME EMBEDDING_PORT EMBEDDING_CTX_
 # FTS5 in github.com/mattn/go-sqlite3 is compiled in only with this tag.
 export GOFLAGS := -tags=sqlite_fts5
 
+# make test fails when a project's statement coverage is below this percentage.
+COVERAGE_MIN := 80
+
 BENCHMARK_CONFIG_ARGS := --config config.yaml
 ifneq ($(strip $(CONFIG)),)
 BENCHMARK_CONFIG_ARGS += --config $(abspath $(CONFIG))
@@ -254,8 +257,11 @@ benchmark-validate: registry-start
 check-corpus:
 	cd $(BENCHMARK_DIR) && for corpus in $(CORPUS); do $(GO) run ./cmd/benchmark --check-corpus $$corpus || exit 1; done
 
+# -coverpkg counts a package as covered also by other packages' tests.
 benchmark-go-test:
-	cd $(BENCHMARK_DIR) && $(GO) test ./... -cover
+	cd $(BENCHMARK_DIR) && $(GO) test ./... -coverpkg=./... -coverprofile=coverage.out
+	@cd $(BENCHMARK_DIR) && $(GO) tool cover -func=coverage.out | awk -v min=$(COVERAGE_MIN) \
+		'/^total:/ { sub("%", "", $$3); print "benchmark coverage " $$3 "% (minimum " min "%)"; exit ($$3 < min) }'
 
 benchmark-go-vet:
 	cd $(BENCHMARK_DIR) && $(GO) vet ./...
@@ -270,7 +276,7 @@ benchmark-go-format-check:
 	@test -z "$$(find $(BENCHMARK_DIR) -type f -name '*.go' -print0 | xargs -0 gofmt -l)"
 
 finetune-test:
-	cd $(FINETUNE_DIR) && $(UV) run --locked --extra peft pytest -q
+	cd $(FINETUNE_DIR) && $(UV) run --locked --extra peft pytest -q --cov=finetune --cov-report=term:skip-covered --cov-fail-under=$(COVERAGE_MIN)
 
 finetune-lint:
 	cd $(FINETUNE_DIR) && $(UV) run --locked ruff check .
@@ -282,7 +288,7 @@ finetune-format-check:
 	cd $(FINETUNE_DIR) && $(UV) run --locked ruff format --check .
 
 inference-test:
-	cd $(INFERENCE_DIR) && $(UV) run --locked pytest -q
+	cd $(INFERENCE_DIR) && $(UV) run --locked pytest -q --cov=inference --cov-report=term:skip-covered --cov-fail-under=$(COVERAGE_MIN)
 
 inference-lint:
 	cd $(INFERENCE_DIR) && $(UV) run --locked ruff check .
