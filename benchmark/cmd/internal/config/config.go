@@ -84,12 +84,17 @@ type HarnessAgentConfig struct {
 	SkillsDir        string                  `yaml:"skills_dir,omitempty"`
 	Mechanisms       HarnessMechanismsConfig `yaml:"mechanisms,omitempty"`
 	Limits           HarnessLimitsConfig     `yaml:"limits,omitempty"`
+	// KubectlGuard is the kubectl-guard program that mechanisms B and C
+	// mount into the sandbox (make benchmark-guard builds it).
+	KubectlGuard string `yaml:"kubectl_guard,omitempty"`
 }
 
 // HarnessMechanismsConfig switches each Harness mechanism on (D-048). All off
 // is the ablation without mechanisms.
 type HarnessMechanismsConfig struct {
 	CheckBeforeFinishing bool `yaml:"check_before_finishing,omitempty"`
+	PatchSyntaxCheck     bool `yaml:"patch_syntax_check,omitempty"`
+	ServerDryRun         bool `yaml:"server_dry_run,omitempty"`
 	LoopNotice           bool `yaml:"loop_notice,omitempty"`
 }
 
@@ -173,6 +178,7 @@ var pathFields = [][]string{
 	{"agents", "rag", "system_prompt_file"},
 	{"agents", "harness", "system_prompt_file"},
 	{"agents", "harness", "skills_dir"},
+	{"agents", "harness", "kubectl_guard"},
 	{"containers", "sandbox", "dockerfile"},
 	{"containers", "sandbox", "context"},
 	{"containers", "setup", "dockerfile"},

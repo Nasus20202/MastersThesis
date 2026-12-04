@@ -18,8 +18,8 @@ import (
 // only the file and the tool, never the scenario.
 const (
 	readFileToolName  = "read_file"
-	writeFileToolName = "write_file"
-	editFileToolName  = "edit_file"
+	WriteFileToolName = "write_file" // exported for the Harness, which treats it as a write
+	EditFileToolName  = "edit_file"  // likewise
 
 	// fileContentEnv carries write_file content into the sandbox, which has no
 	// stdin channel.
@@ -73,7 +73,7 @@ func (f fileTools) read(ctx context.Context, path string) (string, FileEvidence,
 func (f fileTools) write(ctx context.Context, path, content string) (FileEvidence, error) {
 	result, err := f.shell.Exec(ctx, command.Spec{
 		Program: "bash",
-		Args:    []string{"-c", writeScript, writeFileToolName, path},
+		Args:    []string{"-c", writeScript, WriteFileToolName, path},
 		Env:     map[string]string{fileContentEnv: content},
 	})
 	evidence := FileEvidence{Path: path, Bytes: len(content), ExitCode: result.ExitCode, Stderr: result.Stderr}
@@ -136,7 +136,7 @@ type writeFileTool struct{ fileTools }
 
 func (writeFileTool) Definition() inference.Tool {
 	return inference.Tool{
-		Name:        writeFileToolName,
+		Name:        WriteFileToolName,
 		Description: "Create or overwrite a text file inside the sandbox with the given content.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"path":{"type":"string","description":"File path; relative paths start in the working directory"},"content":{"type":"string","description":"Complete new file content"}},"required":["path","content"],"additionalProperties":false}`),
 	}
@@ -164,7 +164,7 @@ type editFileTool struct{ fileTools }
 
 func (editFileTool) Definition() inference.Tool {
 	return inference.Tool{
-		Name:        editFileToolName,
+		Name:        EditFileToolName,
 		Description: "Replace one exact occurrence of old_string with new_string in a text file inside the sandbox. old_string must match the file exactly, including indentation, and occur exactly once.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"path":{"type":"string","description":"File path; relative paths start in the working directory"},"old_string":{"type":"string","description":"Exact text to replace"},"new_string":{"type":"string","description":"Replacement text"}},"required":["path","old_string","new_string"],"additionalProperties":false}`),
 	}

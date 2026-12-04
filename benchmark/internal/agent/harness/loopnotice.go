@@ -10,6 +10,7 @@ import (
 	"sync"
 
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
+	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/harness/kubectlguard"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
@@ -29,7 +30,7 @@ var kubectlWriteVerbs = []string{
 
 var rolloutWriteSubcommands = []string{"pause", "restart", "resume", "undo"}
 
-var fileWriteTools = []string{"write_file", "edit_file"}
+var fileWriteTools = []string{common.WriteFileToolName, common.EditFileToolName}
 
 type loopState struct {
 	mu       sync.Mutex
@@ -92,7 +93,7 @@ func (t loopTool) Execute(ctx context.Context, call inference.ToolCall) common.T
 		t.state.reset()
 		return result
 	}
-	if name != "bash" {
+	if name != common.BashToolName {
 		return result
 	}
 	var arguments struct {
@@ -118,7 +119,7 @@ func (t loopTool) Execute(ctx context.Context, call inference.ToolCall) common.T
 // isWait reports commands that are expected to repeat.
 func isWait(command string) bool {
 	for _, invocation := range kubectlInvocations(command) {
-		if verb, rest := kubectlVerb(invocation); verb == "wait" || (verb == "rollout" && firstWord(rest) == "status") {
+		if verb, rest := kubectlguard.Verb(invocation); verb == "wait" || (verb == "rollout" && firstWord(rest) == "status") {
 			return true
 		}
 	}
@@ -127,7 +128,7 @@ func isWait(command string) bool {
 
 func isWrite(command string) bool {
 	for _, invocation := range kubectlInvocations(command) {
-		verb, rest := kubectlVerb(invocation)
+		verb, rest := kubectlguard.Verb(invocation)
 		if slices.Contains(kubectlWriteVerbs, verb) || (verb == "rollout" && slices.Contains(rolloutWriteSubcommands, firstWord(rest))) {
 			return true
 		}
@@ -154,26 +155,7 @@ func kubectlInvocations(command string) [][]string {
 	return invocations
 }
 
-// flagsWithValue are global kubectl flags whose value is the next word.
-var flagsWithValue = []string{"-n", "--namespace", "--context", "--kubeconfig", "--cluster", "--user", "-s", "--server"}
-
-// kubectlVerb returns the first word after kubectl that is not a flag, and
-// the words after it.
-func kubectlVerb(words []string) (string, []string) {
-	for index := 0; index < len(words); index++ {
-		word := words[index]
-		if strings.HasPrefix(word, "-") {
-			if slices.Contains(flagsWithValue, word) {
-				index++
-			}
-			continue
-		}
-		return word, words[index+1:]
-	}
-	return "", nil
-}
-
 func firstWord(words []string) string {
-	verb, _ := kubectlVerb(words)
+	verb, _ := kubectlguard.Verb(words)
 	return verb
 }

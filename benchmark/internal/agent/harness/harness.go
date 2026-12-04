@@ -29,6 +29,8 @@ var defaultSystemPrompt string
 // without mechanisms, the ablation of #35.
 type Mechanisms struct {
 	CheckBeforeFinishing bool // A
+	PatchSyntaxCheck     bool // B
+	ServerDryRun         bool // C
 	LoopNotice           bool // F
 
 	Check       CheckLimits // of A
@@ -41,6 +43,12 @@ func (m Mechanisms) names() []string {
 	var names []string
 	if m.CheckBeforeFinishing {
 		names = append(names, checkMechanism)
+	}
+	if m.PatchSyntaxCheck {
+		names = append(names, patchCheckMechanism)
+	}
+	if m.ServerDryRun {
+		names = append(names, dryRunMechanism)
 	}
 	if m.LoopNotice {
 		names = append(names, loopMechanism)
@@ -64,14 +72,23 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	if err != nil {
 		return nil, err
 	}
+	recorder := common.NewRecorder(mechanisms.names()...)
 	tools, err := common.NewSandboxTools(shell, config)
 	if err != nil {
 		return nil, err
 	}
+	if mechanisms.PatchSyntaxCheck || mechanisms.ServerDryRun {
+		guarded := &guardedShell{Shell: shell, patchCheck: mechanisms.PatchSyntaxCheck, dryRun: mechanisms.ServerDryRun}
+		// Only the bash tool runs through the guard; the file tools do not.
+		bash, err := common.NewSandboxTools(guarded, common.Config{MaxOutputBytes: config.MaxOutputBytes})
+		if err != nil {
+			return nil, err
+		}
+		tools[0] = guardTool{Tool: bash[0], recorder: recorder} // bash comes first
+	}
 	tools = append(tools, skill.Tools(files)...)
 	tools = append(tools, rag.SearchTool(search))
 
-	recorder := common.NewRecorder(mechanisms.names()...)
 	hooks := common.Hooks{Recorder: recorder}
 	var loop *loopState
 	if mechanisms.LoopNotice {

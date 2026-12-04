@@ -92,7 +92,7 @@ BENCHMARK_EMBEDDING := $(if $(filter all rag harness,$(subst $(comma), ,$(AGENT)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test format format-check lint check download-models llama-start llama-stop llama-logs registry-start registry-stop kind-network docker-cleanup build browser benchmark benchmark-validate check-corpus benchmark-go-lint finetune-test finetune-lint finetune-format finetune-format-check corpus-download embedding-start embedding-stop retrieval-index retrieval-queries retrieval-evaluate retrieval-search analyze-runs benchmark-list benchmark-merge
+.PHONY: help test format format-check lint check download-models llama-start llama-stop llama-logs registry-start registry-stop kind-network docker-cleanup build browser benchmark benchmark-validate check-corpus benchmark-go-lint finetune-test finetune-lint finetune-format finetune-format-check corpus-download embedding-start embedding-stop retrieval-index retrieval-queries retrieval-evaluate retrieval-search analyze-runs benchmark-list benchmark-merge benchmark-guard
 
 help:
 	@printf '%s\n' 'Available commands:'
@@ -120,6 +120,7 @@ help:
 		'make browser' 'Browse benchmark run history in a terminal UI.' \
 		'make benchmark' 'Run the default benchmark scenario.' \
 		'make benchmark-list' 'Print the scenario files selected by SCENARIO and TAG.' \
+		'make benchmark-guard' 'Build the Harness kubectl guard that make benchmark mounts into the sandbox.' \
 		'make benchmark-merge' 'Merge the RUNS of one configuration, e.g. shards or repeats, into a new run.' \
 		'make benchmark-validate' 'Validate benchmark scenarios with declared repairs.' \
 		'make check-corpus' 'Load every scenario and its validation cases.'
@@ -227,7 +228,12 @@ build:
 browser:
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/browser --results $(BROWSER_RESULTS) --scenarios $(BROWSER_SCENARIOS)
 
-benchmark: registry-start $(BENCHMARK_LLAMA) $(BENCHMARK_EMBEDDING)
+# The Harness's kubectl guard runs inside the sandbox image, so it is built
+# without cgo for Linux.
+benchmark-guard:
+	cd $(BENCHMARK_DIR) && CGO_ENABLED=0 GOOS=linux $(GO) build -o bin/kubectl-guard ./cmd/kubectl-guard
+
+benchmark: registry-start benchmark-guard $(BENCHMARK_LLAMA) $(BENCHMARK_EMBEDDING)
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/benchmark $(BENCHMARK_CONFIG_ARGS) $(BENCHMARK_SCENARIO_ARGS) $(BENCHMARK_TAG_ARGS) --agent $(AGENT) --parallel $(BENCHMARK_PARALLEL) --repeat $(REPEAT) $(BENCHMARK_RESUME_ARGS)
 
 benchmark-list:
