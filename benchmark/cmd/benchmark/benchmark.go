@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	commandagent "github.com/Nasus20202/MastersThesis/benchmark/cmd/benchmark/agent"
@@ -16,6 +17,7 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/internal/llamaenv"
 	rootagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
+	harnessagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/harness"
 	ragagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/rag"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/command"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/executor"
@@ -59,6 +61,11 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 	deps, err := newRunnerDeps(options.config.Containers)
 	if err != nil {
 		return err
+	}
+	if slices.Contains(agentNames, commandagent.Harness) {
+		if deps.harnessSandboxFactory, err = harnessSandboxFactory(deps, options.config.Agents.Harness); err != nil {
+			return err
+		}
 	}
 	if len(options.continueFroms) > 0 {
 		for _, definition := range definitions {
@@ -133,6 +140,9 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 					continue
 				}
 				taskDeps := deps
+				if agentName == commandagent.Harness && deps.harnessSandboxFactory != nil {
+					taskDeps.sandboxFactory = deps.harnessSandboxFactory
+				}
 				if prefix, ok := options.continueFroms[definition.ID]; ok {
 					taskDeps.prefix = prefix
 				}
@@ -225,9 +235,13 @@ type runnerDeps struct {
 	sandboxImageBuilder sandboxintegration.ImageBuilder
 	setupImageBuilder   sandboxintegration.ImageBuilder
 	sandboxFactory      sandboxintegration.Factory
-	setupFactory        sandboxintegration.Factory
-	cleanupTimeout      time.Duration
-	prefix              *common.Prefix
+	newSandbox          func(name, kubeconfigPath string, mounts []docker.Mount) (sandboxintegration.Sandbox, error)
+	// harnessSandboxFactory replaces sandboxFactory for the Harness when its
+	// kubectl guard is switched on.
+	harnessSandboxFactory sandboxintegration.Factory
+	setupFactory          sandboxintegration.Factory
+	cleanupTimeout        time.Duration
+	prefix                *common.Prefix
 }
 
 func newRunnerDeps(containers benchmarkconfig.ContainersConfig) (runnerDeps, error) {
@@ -255,6 +269,22 @@ func newRunnerDeps(containers benchmarkconfig.ContainersConfig) (runnerDeps, err
 	if err != nil {
 		return runnerDeps{}, err
 	}
+	newSandbox := func(name, kubeconfigPath string, mounts []docker.Mount) (sandboxintegration.Sandbox, error) {
+		return docker.New(executor, docker.Config{
+			Name:           name + sandboxNameSuffix,
+			Image:          containers.Sandbox.Image,
+			KubeconfigPath: kubeconfigPath,
+			Network:        name + sandboxNameSuffix + networkSuffix,
+			NetworkTarget:  name + controlPlaneSuffix,
+			Layout:         docker.DefaultImageLayout(),
+			Mounts:         mounts,
+			Security: docker.SecurityConfig{
+				ReadOnlyRoot:     true,
+				DropCapabilities: true,
+				NoNewPrivileges:  true,
+			},
+		})
+	}
 	repoRoot, err := os.Getwd()
 	if err != nil {
 		return runnerDeps{}, fmt.Errorf("resolve repository root: %w", err)
@@ -264,20 +294,9 @@ func newRunnerDeps(containers benchmarkconfig.ContainersConfig) (runnerDeps, err
 		executor:            executor,
 		sandboxImageBuilder: sandboxImageBuilder,
 		setupImageBuilder:   setupImageBuilder,
+		newSandbox:          newSandbox,
 		sandboxFactory: func(name, kubeconfigPath string) (sandboxintegration.Sandbox, error) {
-			return docker.New(executor, docker.Config{
-				Name:           name + sandboxNameSuffix,
-				Image:          containers.Sandbox.Image,
-				KubeconfigPath: kubeconfigPath,
-				Network:        name + sandboxNameSuffix + networkSuffix,
-				NetworkTarget:  name + controlPlaneSuffix,
-				Layout:         docker.DefaultImageLayout(),
-				Security: docker.SecurityConfig{
-					ReadOnlyRoot:     true,
-					DropCapabilities: true,
-					NoNewPrivileges:  true,
-				},
-			})
+			return newSandbox(name, kubeconfigPath, nil)
 		},
 		setupFactory: func(name, kubeconfigPath string) (sandboxintegration.Sandbox, error) {
 			kubeconfigDir := filepath.Dir(kubeconfigPath)
@@ -293,6 +312,26 @@ func newRunnerDeps(containers benchmarkconfig.ContainersConfig) (runnerDeps, err
 				},
 			})
 		},
+	}, nil
+}
+
+// harnessSandboxFactory mounts the kubectl-guard program into the Harness's
+// sandbox when the patch syntax check or the server-side dry-run is on, or
+// returns nil when neither is.
+func harnessSandboxFactory(deps runnerDeps, harness benchmarkconfig.HarnessAgentConfig) (sandboxintegration.Factory, error) {
+	if !harness.Mechanisms.PatchSyntaxCheck && !harness.Mechanisms.ServerDryRun {
+		return nil, nil
+	}
+	guard, err := filepath.Abs(strings.TrimSpace(harness.KubectlGuard))
+	if err != nil || strings.TrimSpace(harness.KubectlGuard) == "" {
+		return nil, errors.New("agents.harness.kubectl_guard is required when patch_syntax_check or server_dry_run is on")
+	}
+	if info, err := os.Stat(guard); err != nil || info.IsDir() {
+		return nil, fmt.Errorf("harness kubectl guard %q not found; build it with `make benchmark-guard`", guard)
+	}
+	mounts := []docker.Mount{{Source: guard, Target: harnessagent.GuardPath, ReadOnly: true}}
+	return func(name, kubeconfigPath string) (sandboxintegration.Sandbox, error) {
+		return deps.newSandbox(name, kubeconfigPath, mounts)
 	}, nil
 }
 

@@ -84,7 +84,7 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	}
 	if guarded {
 		for index, tool := range tools {
-			if tool.Definition().Name == "bash" {
+			if tool.Definition().Name == common.BashToolName {
 				tools[index] = guardTool{Tool: tool, recorder: recorder}
 			}
 		}

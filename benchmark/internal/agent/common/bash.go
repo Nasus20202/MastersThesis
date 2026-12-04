@@ -11,7 +11,8 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-const bashToolName = "bash"
+// BashToolName is the name of the bash tool, which the Harness wraps.
+const BashToolName = "bash"
 
 const truncatedCommandOutputMarker = "\n[command output truncated; full stdout/stderr is preserved in evidence]\n"
 
@@ -35,7 +36,7 @@ func NewBashTool(shell Shell, maxOutputBytes int) (Tool, error) {
 
 func BashTool() inference.Tool {
 	return inference.Tool{
-		Name:        bashToolName,
+		Name:        BashToolName,
 		Description: "Execute a shell command inside the isolated benchmark sandbox.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"command":{"type":"string","description":"Shell command to execute"}},"required":["command"],"additionalProperties":false}`),
 	}
