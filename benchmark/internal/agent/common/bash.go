@@ -19,9 +19,8 @@ const (
 
 const truncatedCommandOutputMarker = "\n[command output truncated; full stdout/stderr is preserved in evidence]\n"
 
-// bashTool bounds one shell result placed in the model conversation to
-// maxOutputBytes. The complete stdout and stderr remain in CommandEvidence for
-// reproducibility and later inspection.
+// bashTool caps the model-visible output at maxOutputBytes; CommandEvidence
+// keeps the full stdout and stderr.
 type bashTool struct {
 	shell          Shell
 	maxOutputBytes int
@@ -47,8 +46,6 @@ func BashTool() inference.Tool {
 
 func (bashTool) Definition() inference.Tool { return BashTool() }
 
-// CommandEvidence preserves raw shell evidence separately from the model-
-// visible formatted output.
 type CommandEvidence struct {
 	Command         string  `json:"command,omitempty"`
 	Stdout          string  `json:"stdout"`

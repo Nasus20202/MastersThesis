@@ -1,6 +1,4 @@
-// Package app is the browser's root Bubble Tea model. It owns navigation, the
-// screen stack and the responsive two-pane layout, and delegates rendering to
-// the screens package.
+// Package app is the browser's root Bubble Tea model: navigation and layout.
 package app
 
 import (
@@ -16,7 +14,6 @@ type Config struct {
 	ScenariosRoot string
 }
 
-// Model is the root Bubble Tea model for the results browser.
 type Model struct {
 	store *model.Store
 	view  *screens.View
@@ -34,9 +31,8 @@ type Model struct {
 	filterOffset  int
 }
 
-// New loads the run history and scenario catalogue and returns the browser
-// model. Missing result or scenario directories are reported as a model error
-// instead of failing to start.
+// New reports missing result or scenario directories as a model error instead
+// of failing to start.
 func New(config Config) *Model {
 	store := model.NewStore(model.StoreConfig{ResultsRoot: config.ResultsRoot, ScenariosRoot: config.ScenariosRoot})
 	model := &Model{

@@ -22,8 +22,6 @@ type filterOption struct {
 	model bool
 }
 
-// modelFilterKey heads the run-model section of the filter, listed before the
-// scenario tags.
 const modelFilterKey = "model"
 
 // filterRow is one filter body line; a negative option marks a key heading.
@@ -245,7 +243,6 @@ func (m *Model) filterButtonsLabel() string {
 	return ui.Button(resetLabel) + " " + ui.Button(closeLabel)
 }
 
-// filterButtons returns the columns of the reset and close buttons.
 func (m *Model) filterButtons() (resetStart, resetEnd, closeStart, closeEnd int) {
 	closeEnd = m.width
 	closeStart = closeEnd - lipgloss.Width(ui.Button(closeLabel))

@@ -11,26 +11,21 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// File tools let the model change a manifest through "export, edit, apply"
-// instead of hand-written patches. They run in the sandbox through the same
-// shell as bash, so the sandbox decides which paths are readable and writable;
-// relative paths resolve against the sandbox working directory. Messages name
-// only the file and the tool, never the scenario.
+// File tools let the model export, edit and apply a manifest instead of writing
+// patches. They use the bash tool's shell, so the sandbox decides which paths
+// are writable. Messages never name the scenario.
 const (
 	readFileToolName  = "read_file"
 	WriteFileToolName = "write_file" // exported for the Harness, which treats it as a write
 	EditFileToolName  = "edit_file"  // likewise
 
-	// fileContentEnv carries write_file content into the sandbox, which has no
-	// stdin channel.
+	// fileContentEnv carries write_file content; the sandbox has no stdin.
 	fileContentEnv = "BENCHMARK_FILE_CONTENT"
 	writeScript    = `mkdir -p -- "$(dirname -- "$1")" && printf '%s' "$` + fileContentEnv + `" > "$1"`
 
 	truncatedFileMarker = "\n[file truncated; read the omitted part with bash, e.g. sed -n]\n"
 )
 
-// NewSandboxTools returns bash and, when config.FileTools is set, the file
-// tools.
 func NewSandboxTools(shell Shell, config Config) ([]Tool, error) {
 	maxOutputBytes := config.MaxOutputBytes
 	if maxOutputBytes == 0 {

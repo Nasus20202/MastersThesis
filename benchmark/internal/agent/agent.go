@@ -1,5 +1,4 @@
-// Package agent defines the Agent and Factory interfaces implemented by the
-// benchmark conditions.
+// Package agent defines the Agent and Factory interfaces.
 package agent
 
 import (
@@ -9,7 +8,6 @@ import (
 	sandboxintegration "github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/sandbox"
 )
 
-// Agent is the model-driven boundary used by benchmark conditions.
 type Agent interface {
 	Run(context.Context, string) (common.Result, error)
 }
@@ -20,5 +18,4 @@ type Continuer interface {
 	Continue(context.Context, string, common.Prefix) (common.Result, error)
 }
 
-// Factory constructs an agent with the executor for the current sandbox run.
 type Factory func(sandboxintegration.Executor) (Agent, error)

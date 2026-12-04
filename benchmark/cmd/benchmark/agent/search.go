@@ -12,8 +12,7 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/retrieval"
 )
 
-// OpenSearch opens the configured retrieval index for the RAG agent and
-// describes it for the run metadata. The caller closes search.Index.
+// OpenSearch opens the RAG agent's retrieval index; the caller closes search.Index.
 func OpenSearch(ctx context.Context, values benchmarkconfig.RetrievalConfig) (*ragagent.Search, results.RetrievalProvenance, error) {
 	settings, err := retrievalenv.Load(values)
 	if err != nil {

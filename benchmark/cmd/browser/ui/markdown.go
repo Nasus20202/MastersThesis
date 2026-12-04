@@ -18,8 +18,7 @@ var (
 	yamlListPattern = regexp.MustCompile(`^-\s+\S`)
 )
 
-// Renderer wraps glamour with a width-specific cache so transcript lines are
-// only rendered once per width.
+// Renderer caches glamour output per width.
 type Renderer struct {
 	width    int
 	renderer *glamour.TermRenderer
@@ -40,8 +39,7 @@ func NewRenderer(width int) *Renderer {
 
 func (r *Renderer) Width() int { return r.width }
 
-// Render converts markdown (with embedded YAML fenced automatically) to
-// indented terminal lines. Plain text falls back to a simple split.
+// Render fences embedded YAML; plain text falls back to a simple split.
 func (r *Renderer) Render(source string) []string {
 	source = strings.TrimRight(source, "\n")
 	if source == "" {
@@ -86,9 +84,8 @@ func clean(out string) []string {
 	return lines
 }
 
-// ToolCallLines renders a tool call's decoded arguments. String arguments are
-// shown as fenced blocks so commands and embedded YAML stay readable instead of
-// a single escaped JSON line. The tool name is carried by the card title.
+// ToolCallLines shows string arguments as fenced blocks, so commands and YAML
+// stay readable.
 func ToolCallLines(call inference.ToolCall, renderer *Renderer) []string {
 	var lines []string
 	var arguments map[string]any
@@ -117,8 +114,7 @@ func ToolCallLines(call inference.ToolCall, renderer *Renderer) []string {
 	return lines
 }
 
-// fenceYAML wraps contiguous raw YAML runs in ```yaml fences so glamour can
-// syntax-highlight them. Fenced code is left untouched.
+// fenceYAML wraps raw YAML runs in ```yaml fences; fenced code is untouched.
 func fenceYAML(source string) string {
 	lines := strings.Split(source, "\n")
 	var out []string

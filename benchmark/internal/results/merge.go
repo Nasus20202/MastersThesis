@@ -10,11 +10,9 @@ import (
 	"time"
 )
 
-// Merge combines runs of one configuration, such as the shards of a benchmark
-// or repeated runs of the same scenarios, into a new run runID under root.
-// Attempts are copied with the new run ID, numbered after the attempts earlier
-// runs gave the same scenario, and the summary is rebuilt from them; the
-// sources are left unchanged.
+// Merge combines runs of one configuration, such as shards or repeats, into a
+// new run. Attempts are renumbered after earlier runs' attempts of the same
+// scenario; the sources are left unchanged.
 func Merge(root, runID string, sourceIDs []string) (RunMetadata, error) {
 	if len(sourceIDs) == 0 {
 		return RunMetadata{}, errors.New("merge requires at least one run")
@@ -103,7 +101,6 @@ func peakParallelism(sources []RunMetadata) int {
 	return peak
 }
 
-// configuration is the run metadata that must match for runs to be merged.
 func configuration(metadata RunMetadata) RunMetadata {
 	metadata.RunID, metadata.State = "", ""
 	metadata.StartedAt, metadata.CompletedAt = time.Time{}, nil

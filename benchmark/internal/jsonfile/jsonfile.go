@@ -8,7 +8,6 @@ import (
 	"os"
 )
 
-// Write stores value as indented JSON followed by a newline.
 func Write(path string, value any) error {
 	data, err := json.MarshalIndent(value, "", "  ")
 	if err != nil {
@@ -17,7 +16,6 @@ func Write(path string, value any) error {
 	return os.WriteFile(path, append(data, '\n'), 0o600)
 }
 
-// WriteLines stores one compact JSON value per line.
 func WriteLines[T any](path string, values []T) error {
 	file, err := os.Create(path)
 	if err != nil {

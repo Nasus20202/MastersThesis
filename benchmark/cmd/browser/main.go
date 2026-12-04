@@ -1,5 +1,4 @@
-// Package main is the benchmark results browser: a read-only terminal UI over
-// the runs persisted by the benchmark runner.
+// Package main is the read-only benchmark results browser.
 package main
 
 import (

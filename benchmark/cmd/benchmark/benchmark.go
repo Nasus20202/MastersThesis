@@ -203,10 +203,8 @@ func validateResumeMetadata(metadata results.RunMetadata, agents []commandagent.
 	return nil
 }
 
-// readSampling records the sampler settings the inference server applies to
-// the profile's model. It also fails the run early when the server is down.
-// Providers that do not expose their sampler (OpenAI-compatible APIs) record
-// none.
+// readSampling records the server's sampler settings for the model and fails
+// early when the server is down. OpenAI-compatible APIs record none.
 func readSampling(ctx context.Context) (*results.SamplingProvenance, error) {
 	client, err := inferenceenv.NewChatClient()
 	if err != nil {

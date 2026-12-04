@@ -1,6 +1,4 @@
-// Package screens renders the browser's screens from the read model. Each
-// screen is a method on View, which owns the render caches so that navigation
-// only recomputes the pane whose inputs changed.
+// Package screens renders the browser's screens; View owns the render caches.
 package screens
 
 import (
@@ -43,7 +41,6 @@ func (v *View) Store() *model.Store { return v.store }
 
 func (v *View) SetMode(mode Mode) { v.mode = mode }
 
-// Invalidate drops every cached rendering; call it when the data reloads.
 func (v *View) Invalidate() {
 	v.previews = make(map[string][]string)
 	v.heads = make(map[string]string)
@@ -64,7 +61,6 @@ func (v *View) HeadLines(route *Route, width int) int {
 	return ui.LineCount(v.screenHead(route, width))
 }
 
-// DetailsHead returns the cached header of the attempt details pane.
 func (v *View) DetailsHead(route *Route, width int) string {
 	key := fmt.Sprintf("%s|%d", route.Path, width)
 	if head, ok := v.detailHeads[key]; ok {
@@ -75,7 +71,6 @@ func (v *View) DetailsHead(route *Route, width int) string {
 	return head
 }
 
-// DetailsLines returns the cached body lines of the attempt details pane.
 func (v *View) DetailsLines(route *Route, width int) []string {
 	key := fmt.Sprintf("%s|%d", route.Path, width)
 	if lines, ok := v.details[key]; ok {
@@ -90,7 +85,6 @@ func (v *View) DetailsLines(route *Route, width int) []string {
 	return lines
 }
 
-// ChatLayout renders and caches the conversation layout for a route.
 func (v *View) ChatLayout(route *Route, width int) (components.Layout, bool) {
 	key := fmt.Sprintf("%s|%d|%d|%s", route.Path, width, route.Cursor, expandedKey(route.Expanded))
 	if entry, ok := v.layouts[key]; ok {

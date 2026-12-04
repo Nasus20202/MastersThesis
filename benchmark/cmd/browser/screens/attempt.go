@@ -11,7 +11,6 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/results"
 )
 
-// Attempt renders the merged grading-details and conversation screen.
 func (v *View) Attempt(route *Route, width, height int) string {
 	if TwoColumn(width) {
 		leftWidth, rightWidth := ColumnWidths(width)

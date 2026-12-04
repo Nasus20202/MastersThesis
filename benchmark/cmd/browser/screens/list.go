@@ -16,7 +16,6 @@ func (v *View) List(route *Route, width, height int) string {
 	return components.Frame(body, contentWidth, height, v.ListCount(route), route.Offset, visible)
 }
 
-// Right is the secondary pane: a scrollable dashboard or preview.
 func (v *View) Right(route *Route, width, height int) string {
 	contentWidth := max(1, PreviewWidth(width)-1)
 	key := previewKey(route, v.mode, contentWidth)
@@ -32,7 +31,6 @@ func (v *View) Right(route *Route, width, height int) string {
 	return view.View()
 }
 
-// PreviewLines returns the un-windowed preview content for scrolling.
 func (v *View) PreviewLines(route *Route, width int) []string {
 	return v.previewLines(route, max(1, PreviewWidth(width)-1))
 }

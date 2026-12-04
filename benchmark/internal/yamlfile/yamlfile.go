@@ -1,5 +1,4 @@
-// Package yamlfile provides the shared YAML file-loading, discovery, and
-// validator plumbing used by the scenario and validation packages.
+// Package yamlfile loads and validates the scenario and validation YAML files.
 package yamlfile
 
 import (
@@ -17,19 +16,15 @@ import (
 	"github.com/goccy/go-yaml"
 )
 
-// idPattern matches the kebab-case identifiers used for scenario, criterion,
-// and validation-case IDs.
 var idPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)*$`)
 
-// Validatable is implemented by the decoded value types so Parse can run
-// struct- and cross-field validation right after decoding.
+// Validatable runs cross-field validation after decoding.
 type Validatable interface {
 	Validate() error
 }
 
-// Load reads path, decodes it as one strict YAML document into T, validates
-// it, and returns the value with the file's absolute directory so callers can
-// resolve relative paths. kind names the file type for error messages.
+// Load decodes one strict YAML document, validates it and returns the file's
+// absolute directory for resolving relative paths.
 func Load[T Validatable](path string, kind string) (T, string, error) {
 	var zero T
 	absolutePath, err := filepath.Abs(path)
@@ -49,7 +44,6 @@ func Load[T Validatable](path string, kind string) (T, string, error) {
 	return value, filepath.Dir(absolutePath), nil
 }
 
-// Parse decodes data as a single strict YAML document into T and validates it.
 func Parse[T Validatable](data []byte, kind string) (T, error) {
 	var zero T
 	decoder := yaml.NewDecoder(bytes.NewReader(data), yaml.DisallowUnknownField())
@@ -72,8 +66,6 @@ func Parse[T Validatable](data []byte, kind string) (T, error) {
 	return value, nil
 }
 
-// Discover returns the files under root named baseName.yaml or baseName.yml,
-// sorted by path. Other YAML files (e.g. manifests) are ignored.
 func Discover(root string, baseName string) ([]string, error) {
 	paths := make([]string, 0)
 	err := filepath.WalkDir(root, func(path string, entry os.DirEntry, err error) error {
@@ -102,9 +94,6 @@ func isYAMLExtension(extension string) bool {
 	return extension == ".yaml" || extension == ".yml"
 }
 
-// LoadInputs loads each input file, or every file discover finds in an input
-// directory, and passes the loaded value to appendResult. kind names the input
-// type for error messages.
 func LoadInputs[T any](
 	inputs []string,
 	kind string,
@@ -150,8 +139,7 @@ func LoadInputs[T any](
 	return nil
 }
 
-// NewValidator builds a validator.Validate with the "notblank" check and a
-// kebab-case ID check registered under idTag (e.g. "scenarioid").
+// NewValidator registers "notblank" and the kebab-case ID check as idTag.
 func NewValidator(idTag string) *validator.Validate {
 	validate := validator.New(validator.WithRequiredStructEnabled())
 	if err := validate.RegisterValidation("notblank", func(field validator.FieldLevel) bool {
@@ -167,9 +155,7 @@ func NewValidator(idTag string) *validator.Validate {
 	return validate
 }
 
-// FormatValidationError turns validator.ValidationErrors into a single
-// "invalid <kind>: ..." error listing every failed field and tag. Non-
-// validator errors are returned unchanged.
+// FormatValidationError lists every failed field in one error.
 func FormatValidationError(kind string, err error) error {
 	var validationErrors validator.ValidationErrors
 	if !errors.As(err, &validationErrors) {
@@ -183,8 +169,6 @@ func FormatValidationError(kind string, err error) error {
 	return fmt.Errorf("invalid %s: %s", kind, strings.Join(messages, "; "))
 }
 
-// formatYAMLError wraps a YAML decode error with an "invalid <kind> YAML: ..."
-// message that includes the go-yaml pretty-printed error.
 func formatYAMLError(kind string, err error) error {
 	return fmt.Errorf("invalid %s YAML: %s", kind, yaml.FormatError(err, false, true))
 }

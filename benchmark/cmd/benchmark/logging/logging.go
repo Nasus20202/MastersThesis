@@ -1,5 +1,4 @@
-// Package logging builds the benchmark CLI's slog.Logger, including its
-// colorized pretty-text handler.
+// Package logging builds the benchmark CLI's logger.
 package logging
 
 import (
@@ -17,7 +16,6 @@ const (
 	FormatJSON Format = "json"
 )
 
-// New builds a logger; color applies only to the text format.
 func New(w io.Writer, format Format, level slog.Level, color bool) (*slog.Logger, error) {
 	if w == nil {
 		return nil, errors.New("log writer is required")

@@ -25,8 +25,6 @@ type Metadata struct {
 	IndexSHA256        map[retrieval.Chunking]string                  `json:"index_sha256"`
 }
 
-// WriteReport stores metadata.json, summary.json and raw.jsonl with one query
-// result per line.
 func WriteReport(dir string, metadata Metadata, report Report) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err

@@ -1,5 +1,4 @@
-// Package ui holds the browser's rendering primitives: charts, markdown,
-// text/layout helpers, the design system and key bindings.
+// Package ui holds the browser's rendering primitives and design system.
 package ui
 
 import (
@@ -18,7 +17,6 @@ type Item struct {
 	Style lipgloss.Style
 }
 
-// Bars renders a vertical bar chart of values in the range 0..1.
 func Bars(width, height int, items []Item) string {
 	if len(items) == 0 {
 		return MutedStyle.Render("no data")
@@ -35,7 +33,6 @@ func Bars(width, height int, items []Item) string {
 	return chart.View()
 }
 
-// Histogram renders count buckets scaled to the largest bucket.
 func Histogram(width, height int, labels []string, counts []int) string {
 	maximum := 0
 	for _, count := range counts {
@@ -55,7 +52,6 @@ func Histogram(width, height int, labels []string, counts []int) string {
 	return Bars(width, height, items)
 }
 
-// Sparkline renders a 0..1 time series.
 func Sparkline(width, height int, values []float64, style lipgloss.Style) string {
 	if len(values) == 0 {
 		return MutedStyle.Render("no attempts")
@@ -65,7 +61,6 @@ func Sparkline(width, height int, values []float64, style lipgloss.Style) string
 	return chart.View()
 }
 
-// Meter renders a single horizontal 0..1 bar of the given width.
 func Meter(value float64, width int, style lipgloss.Style) string {
 	width = max(1, width)
 	value = max(0, min(1, value))
@@ -79,7 +74,6 @@ type Segment struct {
 	Style lipgloss.Style
 }
 
-// Donut renders a ring chart with the segments in order, plus a legend column.
 func Donut(width, height int, segments []Segment) string {
 	total := 0.0
 	for _, segment := range segments {

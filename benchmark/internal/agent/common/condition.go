@@ -8,8 +8,6 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Condition is one benchmark condition: a tool loop started with an optional
-// system prompt and a condition-specific rendering of the task.
 type Condition struct {
 	name         string
 	loop         *Loop

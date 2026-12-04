@@ -116,7 +116,6 @@ func (s *Store) HasAttempt(attempt int, scenarioID, condition string) bool {
 	return exists
 }
 
-// Metadata returns the immutable run configuration used to create this store.
 func (s *Store) Metadata() RunMetadata {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -198,8 +197,6 @@ func (s *Store) WriteValidationAttempt(attempt int, scenarioID, caseID string, e
 	return s.recordAttempt(path, Attempt{Validation: &artifact})
 }
 
-// attemptPath creates the directory of a scenario's group, the condition or
-// validation case, and returns the attempt's file path in it.
 func (s *Store) attemptPath(attempt int, scenarioID, group, kind string) (string, error) {
 	if attempt < 1 {
 		return "", errors.New("result attempt number must be at least 1")

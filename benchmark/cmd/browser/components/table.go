@@ -15,9 +15,7 @@ type Column struct {
 	Max   int
 }
 
-// Table renders the browser's responsive, selectable data tables. It is
-// presentational: the owning screen keeps the cursor and scroll offset so
-// click handling and keyboard navigation stay in one place.
+// Table is presentational: the owning screen keeps the cursor and scroll offset.
 type Table struct {
 	Columns []Column
 }
@@ -26,8 +24,6 @@ func NewTable(columns ...Column) Table {
 	return Table{Columns: columns}
 }
 
-// Render draws the header and the visible window of rows. Rows at Cursor get
-// the selected style; other rows are colored by styleFor when provided.
 func (t Table) Render(width, height int, rows [][]string, cursor, offset int, styleFor func(int) lipgloss.Style) string {
 	widths := t.columnWidths(rows, max(1, width-2))
 	headers := make([]string, len(t.Columns))

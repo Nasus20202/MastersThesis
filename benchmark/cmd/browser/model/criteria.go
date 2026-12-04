@@ -6,10 +6,8 @@ import (
 	"strings"
 )
 
-// CriteriaMatrix compares grading criteria across conditions for one scenario.
-// Rows are criteria, columns are conditions (agents); each cell is that
-// criterion's pass count for that condition. It is only meaningful where the
-// same criterion is evaluated repeatedly, i.e. within one scenario.
+// CriteriaMatrix holds each criterion's pass count per condition for one
+// scenario; criteria are scenario-local.
 type CriteriaMatrix struct {
 	Agents []string
 	Rows   []CriteriaRow
@@ -20,14 +18,11 @@ type CriterionStat struct {
 	Total  int
 }
 
-// CriteriaRow is one criterion's pass counts, keyed by condition.
 type CriteriaRow struct {
 	ID    string
 	Cells map[string]CriterionStat
 }
 
-// ScenarioCriteria builds the criterion × condition matrix for one scenario in
-// one run.
 func ScenarioCriteria(store *Store, runID, scenarioID string) CriteriaMatrix {
 	if err := store.EnsureSnapshot(runID); err != nil {
 		return CriteriaMatrix{}
@@ -39,8 +34,6 @@ func ScenarioCriteria(store *Store, runID, scenarioID string) CriteriaMatrix {
 	return criteriaFromRefs(store, refs)
 }
 
-// TaskCriteria builds the criterion × condition matrix for one scenario across
-// every run that contains it.
 func TaskCriteria(store *Store, scenarioID string) CriteriaMatrix {
 	return criteriaFromRefs(store, taskRefs(store, scenarioID))
 }

@@ -42,7 +42,6 @@ const (
 	Totals
 )
 
-// IsList reports whether a kind renders a table with an optional preview pane.
 func IsList(kind Kind) bool {
 	switch kind {
 	case List, AgentRuns, TaskRuns, Run, Attempts:
@@ -52,8 +51,8 @@ func IsList(kind Kind) bool {
 	}
 }
 
-// Route is one entry in the navigation stack. Cursor, scroll offsets and
-// expansion state are per-entry so going back restores the previous view.
+// Route is one navigation entry; its cursor and scroll state come back on going
+// back.
 type Route struct {
 	Kind          Kind
 	RunID         string

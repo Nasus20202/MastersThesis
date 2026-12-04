@@ -27,8 +27,8 @@ type Mount struct {
 	ReadOnly bool
 }
 
-// SecurityConfig controls the container hardening flags. The evaluator setup
-// container leaves all of them disabled.
+// SecurityConfig sets the hardening flags; the evaluator setup container
+// disables them all.
 type SecurityConfig struct {
 	ReadOnlyRoot     bool
 	DropCapabilities bool

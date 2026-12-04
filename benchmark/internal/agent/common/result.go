@@ -18,16 +18,13 @@ const (
 	TerminationTimeout      = "timeout"
 )
 
-// ResponseEvidence preserves the raw response and the client round-trip
-// duration for later result persistence.
 type ResponseEvidence struct {
 	Response        inference.Result `json:"response"`
 	DurationSeconds float64          `json:"duration_seconds"`
 }
 
-// TokenUsage contains the aggregate token usage reported by all model
-// responses in one loop run. PeakContextTokens is the largest prompt plus
-// completion of a single response: the most context the attempt occupied.
+// TokenUsage sums all responses. PeakContextTokens is the largest single
+// response's prompt plus completion.
 type TokenUsage struct {
 	PromptTokens      int `json:"prompt_tokens"`
 	CompletionTokens  int `json:"completion_tokens"`
@@ -36,11 +33,9 @@ type TokenUsage struct {
 	PeakContextTokens int `json:"peak_context_tokens"`
 }
 
-// Result is the complete model-loop evidence produced by Run. ContextOverflow
-// marks an attempt that ran out of model context: the server rejected a
-// request as too long, or generation stopped at the length limit without a
-// configured max_tokens being reached. A rejected request reports no usage, so
-// TokenUsage.PeakContextTokens then underestimates the context.
+// Result is the evidence of one Run. ContextOverflow marks an attempt that ran
+// out of context; a rejected request reports no usage, so PeakContextTokens then
+// underestimates it.
 type Result struct {
 	Condition       string              `json:"condition,omitempty"`
 	Task            string              `json:"task"`
@@ -66,8 +61,7 @@ type Result struct {
 	Harness *MechanismEvidence `json:"harness,omitempty"`
 }
 
-// Prefix is a recorded conversation a run continues: the messages up to the
-// point where another model stopped, and the record they came from.
+// Prefix is a recorded conversation to continue and the record it came from.
 type Prefix struct {
 	Source   string
 	Messages []inference.Message

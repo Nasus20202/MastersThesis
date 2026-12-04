@@ -180,7 +180,6 @@ func printModelMean(output io.Writer, summaries []analysis.RunSummary, mean anal
 	fmt.Fprintln(output)
 }
 
-// differenceColumns formats a macro difference and its interval, or dashes.
 func differenceColumns(difference *analysis.Difference) (string, string) {
 	if difference == nil {
 		return "-", "-"

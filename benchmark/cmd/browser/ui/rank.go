@@ -11,8 +11,7 @@ type Rank struct {
 	Detail string
 }
 
-// Ranked renders labels with horizontal meters, best first. It is used where
-// vertical bar charts would render long names as unreadable stacked letters.
+// Ranked uses horizontal meters, as long names do not fit under vertical bars.
 func Ranked(ranks []Rank, width, limit int) string {
 	if len(ranks) == 0 {
 		return MutedStyle.Render("no data")

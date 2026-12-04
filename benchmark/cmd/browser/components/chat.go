@@ -1,6 +1,4 @@
-// Package components holds the browser's reusable terminal widgets: the
-// conversation transcript, box/section primitives, the data table and the
-// scrollable pane.
+// Package components holds the browser's terminal widgets.
 package components
 
 import (
@@ -30,9 +28,7 @@ type Layout struct {
 	MessageSpans [][2]int
 }
 
-// Build renders the messages into a layout for the given cursor and expansion
-// state. Messages that a Harness mechanism wrote or changed, as its firings
-// record, carry the mechanism's name in their title.
+// Build titles each message a Harness mechanism wrote or changed with its name.
 func Build(messages []inference.Message, firings []common.Firing, cursor int, expanded map[int]bool, renderer *ui.Renderer, width int) Layout {
 	return flatten(render(messages, harnessMarks(messages, firings), expanded, renderer), cursor, width)
 }
@@ -143,7 +139,6 @@ func collapse(lines []string, limit int, expanded bool) []string {
 	return append(collapsed, ui.FaintStyle.Render(fmt.Sprintf("… %d more lines (x to expand)", len(lines)-limit)))
 }
 
-// renderCard draws a rounded, titled box. Selected cards use the accent color.
 func renderCard(item card, width int, selected bool) []string {
 	inner := max(6, width-2)
 	border := lipgloss.NewStyle().Foreground(item.border)

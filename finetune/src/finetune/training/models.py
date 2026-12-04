@@ -63,8 +63,6 @@ class Tokens:
 
 @dataclass(frozen=True)
 class Step:
-    """One training step."""
-
     loss: float
     tokens: int
     target_tokens: int
@@ -82,8 +80,6 @@ class SweepStatus(StrEnum):
 
 @dataclass(frozen=True)
 class SweepPoint:
-    """One sequence length of the sweep."""
-
     length: int
     status: SweepStatus
     peak_gib: float | None = None

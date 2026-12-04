@@ -12,9 +12,8 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/validation"
 )
 
-// runCorpusCheck loads every scenario in the corpus and its validation cases so
-// a broken scenario, an ID/directory mismatch, a scenario without sources or a
-// missing validation file fails the check instead of only failing at run time.
+// runCorpusCheck loads every scenario and validation file, so a broken one fails
+// the check rather than a run.
 func runCorpusCheck(root string) error {
 	absoluteRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -33,9 +32,7 @@ func runCorpusCheck(root string) error {
 		return fmt.Errorf("no scenarios found under %q", root)
 	}
 
-	// A scenario directory holds one scenario definition and one validation
-	// file. Comparing the two sets by directory reports a missing or
-	// unexpectedly named file instead of silently skipping it.
+	// Compare by directory so a missing or misnamed file is reported.
 	scenariosByDir := indexByDir(scenarioPaths)
 	validationsByDir := indexByDir(validationPaths)
 	var errs []error
@@ -50,8 +47,7 @@ func runCorpusCheck(root string) error {
 		}
 	}
 
-	// Loading each scenario logs at info level; keep the check output to a
-	// single summary line unless something fails.
+	// Keep the output to one summary line unless something fails.
 	logger := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(io.Discard, nil)))
 	defer slog.SetDefault(logger)

@@ -33,8 +33,6 @@ type FunctionDefinition struct {
 	Parameters  json.RawMessage `json:"parameters,omitempty"`
 }
 
-// ChatRequest contains the model-visible conversation and optional generation
-// controls supported by llama-server.
 type ChatRequest struct {
 	Messages    []Message `json:"messages"`
 	Temperature *float64  `json:"temperature,omitempty"`
@@ -63,13 +61,10 @@ type Usage struct {
 	PromptTokensDetails *PromptTokensDetails `json:"prompt_tokens_details,omitempty"`
 }
 
-// PromptTokensDetails contains the prompt cache accounting returned by
-// llama-server.
 type PromptTokensDetails struct {
 	CachedTokens int `json:"cached_tokens"`
 }
 
-// Timings contains server-side generation measurements when provided.
 type Timings struct {
 	PromptN            int     `json:"prompt_n"`
 	PromptMS           float64 `json:"prompt_ms"`

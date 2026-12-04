@@ -19,8 +19,7 @@ type StoreConfig struct {
 	ScenariosRoot string
 }
 
-// Store is a cached view over the results tree. It is not safe for concurrent
-// use; the TUI updates it from a single goroutine.
+// Store caches the results tree; it is not safe for concurrent use.
 type Store struct {
 	resultsRoot   string
 	scenariosRoot string
@@ -36,9 +35,7 @@ type Store struct {
 	attempts map[string]attemptEntry
 }
 
-// attemptEntry caches a parsed attempt file and its flattened record. Attempt
-// files are written once, so entries survive reloads and are re-read only when
-// the file's modification time changes, e.g. after a rerun replaced it.
+// attemptEntry is re-read only when the file's modification time changes.
 type attemptEntry struct {
 	attempt   results.Attempt
 	err       error
@@ -47,7 +44,7 @@ type attemptEntry struct {
 	modTime   time.Time
 }
 
-// New returns an empty store; call Reload to populate it.
+// NewStore returns an empty store; call Reload to populate it.
 func NewStore(config StoreConfig) *Store {
 	return &Store{
 		resultsRoot:   config.ResultsRoot,
@@ -58,7 +55,6 @@ func NewStore(config StoreConfig) *Store {
 	}
 }
 
-// Reload re-reads the run list and drops every cache.
 func (s *Store) Reload() error {
 	runs, err := results.ListRuns(s.resultsRoot)
 	if err != nil {
@@ -70,7 +66,6 @@ func (s *Store) Reload() error {
 	return nil
 }
 
-// recompute rebuilds the model- and tag-filtered views from the full run list.
 func (s *Store) recompute() {
 	byModel := s.runs
 	if len(s.models) > 0 {
@@ -86,14 +81,13 @@ func (s *Store) recompute() {
 	s.tasks = results.RollupTasks(byModel, s.matchesTags)
 }
 
-// Runs returns every discovered run that matches the active tag filter, newest first.
+// Runs returns the runs matching the filters, newest first.
 func (s *Store) Runs() []results.RunRef { return s.visible }
 
 func (s *Store) Agents() []results.AgentRollup { return s.agents }
 
 func (s *Store) Tasks() []results.TaskRollup { return s.tasks }
 
-// ScenarioTags returns a scenario's tags, or nil when it is unknown.
 func (s *Store) ScenarioTags(scenarioID string) map[string]string {
 	if definition, ok := s.catalog[scenarioID]; ok {
 		return definition.Tags
@@ -115,7 +109,6 @@ func (s *Store) Snapshot(runID string) (results.RunSnapshot, bool) {
 	return snapshot, ok
 }
 
-// EnsureSnapshot loads a run snapshot if it is not cached yet.
 func (s *Store) EnsureSnapshot(runID string) error {
 	if _, ok := s.snapshot[runID]; ok {
 		return nil
@@ -128,14 +121,12 @@ func (s *Store) EnsureSnapshot(runID string) error {
 	return nil
 }
 
-// Attempt loads and caches one attempt artifact.
 func (s *Store) Attempt(runID string, ref results.AttemptRef) (results.Attempt, error) {
 	entry := s.attempt(runID, ref)
 	return entry.attempt, entry.err
 }
 
-// RunAttempt returns one attempt flattened into the record analyze uses,
-// without scenario sources.
+// RunAttempt flattens an attempt into analyze's record, without sources.
 func (s *Store) RunAttempt(runID string, ref results.AttemptRef) (analysis.RunAttempt, error) {
 	entry := s.attempt(runID, ref)
 	if entry.err != nil {
@@ -198,8 +189,6 @@ func (s *Store) RunsForTask(task string) []results.RunRef {
 	return runs
 }
 
-// AttemptsFor returns the attempt references of a scenario within a run,
-// optionally filtered to one condition (group).
 func (s *Store) AttemptsFor(runID, scenarioID, group string) []results.AttemptRef {
 	snapshot, ok := s.snapshot[runID]
 	if !ok {
@@ -218,7 +207,6 @@ func (s *Store) AttemptsFor(runID, scenarioID, group string) []results.AttemptRe
 	return refs
 }
 
-// ScenarioRow aggregates one scenario across the conditions shown in a run.
 type ScenarioRow struct {
 	ID          string
 	Agents      []string
@@ -228,8 +216,6 @@ type ScenarioRow struct {
 	MeanScore   float64
 }
 
-// ScenarioRows aggregates the scenarios of a run, optionally filtered by agent
-// and scenario.
 func (s *Store) ScenarioRows(runID, filterAgent, filterTask string) []ScenarioRow {
 	snapshot, ok := s.snapshot[runID]
 	if !ok || snapshot.Summary == nil {
@@ -265,7 +251,6 @@ func (s *Store) ScenarioRows(runID, filterAgent, filterTask string) []ScenarioRo
 	return rows
 }
 
-// ConditionNames returns the condition names of a summary, sorted.
 func ConditionNames(summary *results.RunSummary) []string {
 	if summary == nil {
 		return nil

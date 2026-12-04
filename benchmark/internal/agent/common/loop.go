@@ -1,5 +1,4 @@
-// Package common contains the shared model/tool loop used by benchmark
-// conditions.
+// Package common holds the model/tool loop shared by the conditions.
 package common
 
 import (
@@ -15,9 +14,7 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Config controls the safety limits and generation settings for one model
-// loop. The limits apply to one call to Run. FileTools adds read_file,
-// write_file and edit_file next to bash (NewSandboxTools).
+// Config holds the limits and generation settings of one Run.
 type Config struct {
 	MaxTurns           int      `json:"max_turns"`
 	MaxToolCalls       int      `json:"max_tool_calls"`
@@ -29,8 +26,7 @@ type Config struct {
 	FileTools          bool     `json:"file_tools,omitempty"`
 }
 
-// DefaultConfig returns the approved development benchmark limits. Callers
-// should persist the selected values with the run result.
+// DefaultConfig returns the approved development benchmark limits.
 func DefaultConfig() Config {
 	return Config{
 		MaxTurns:           25,
@@ -116,11 +112,9 @@ func (l *Loop) Run(ctx context.Context, task string) (Result, error) {
 	return l.run(ctx, task, []inference.Message{{Role: "user", Content: task}})
 }
 
-// Continue replays the tool calls of a recorded conversation in this run's
-// sandbox, so the cluster is in the state the recording left it in, and then
-// lets the model carry on from the recorded messages. The recorded tool
-// results stay as they were; the replay's own output is discarded. Turn and
-// tool-call limits count from the continuation.
+// Continue replays a recorded conversation's tool calls in this sandbox, so the
+// cluster matches the recording, then lets the model carry on. Recorded tool
+// results are kept; limits count from the continuation.
 func (l *Loop) Continue(ctx context.Context, task string, prefix Prefix) (Result, error) {
 	replayed := 0
 	for _, message := range prefix.Messages {
@@ -211,8 +205,6 @@ func (l *Loop) run(ctx context.Context, task string, initialMessages []inference
 	return result.finish(TerminationTurnLimit, nil)
 }
 
-// chat sends the conversation so far and records the response, its token
-// usage and any context overflow.
 func (l *Loop) chat(ctx context.Context, logger *slog.Logger, turn int, result *Result) (inference.Result, error) {
 	requestMessages := cloneMessages(result.Messages)
 	lastMessage := requestMessages[len(requestMessages)-1]

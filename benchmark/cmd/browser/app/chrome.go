@@ -43,8 +43,7 @@ func (m *Model) renderFooter() string {
 	return ui.Footer.Width(max(1, m.width)).Render(" " + line)
 }
 
-// shortHelp styles every segment with the footer background so the bar stays a
-// single colour.
+// shortHelp styles every segment with the footer background.
 func shortHelp(bindings []key.Binding, limit int) string {
 	keyStyle := lipgloss.NewStyle().Foreground(ui.Accent).Background(ui.Bar)
 	descStyle := lipgloss.NewStyle().Foreground(ui.Muted).Background(ui.Bar)
@@ -92,8 +91,7 @@ func (m *Model) renderHelp() string {
 		ui.MutedStyle.Render("press ? or esc to close")
 }
 
-// headerTitle is the title and breadcrumb, shared by the renderer and the back
-// button's hit box so they stay aligned.
+// headerTitle is shared by the renderer and the back button's hit box.
 func (m *Model) headerTitle() string {
 	title := ui.AccentStyle.Render("◆") + " " + ui.Title.Render("benchmark results")
 	if crumbs := m.breadcrumb(); crumbs != "" {
@@ -140,7 +138,6 @@ func (m *Model) canGoBack() bool { return len(m.stack) > 1 }
 
 func (m *Model) backLabel() string { return ui.Button("← back") }
 
-// backRange returns the columns occupied by the header back button.
 func (m *Model) backRange() (int, int) {
 	if !m.canGoBack() {
 		return 0, 0

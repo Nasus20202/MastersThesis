@@ -43,7 +43,6 @@ func (v *View) dashboardView(metrics model.Metrics, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-// rankGraphs renders mean score and full success per group, best first.
 func rankGraphs(title string, metrics map[string]model.Metrics, width int) string {
 	agents := slices.Sorted(maps.Keys(metrics))
 	sort.SliceStable(agents, func(i, j int) bool {
@@ -73,7 +72,6 @@ func rankGraphs(title string, metrics map[string]model.Metrics, width int) strin
 	return strings.Join(lines, "\n")
 }
 
-// vitals renders the headline metric cards used above a dashboard.
 func (v *View) vitals(metrics model.Metrics) []string {
 	rate := model.OutcomeRate(metrics)
 	cards := []string{
@@ -138,8 +136,6 @@ func terminationBars(width int, terminations map[string]int) string {
 	return strings.Join(lines, "\n")
 }
 
-// criteriaMatrix renders a criterion × condition grid so the checks that
-// separate conditions on one scenario are visible at a glance.
 func criteriaMatrix(matrix model.CriteriaMatrix, width int) string {
 	if len(matrix.Rows) == 0 {
 		return ui.MutedStyle.Render("no criteria recorded")
@@ -171,8 +167,7 @@ func criteriaMatrix(matrix model.CriteriaMatrix, width int) string {
 	return strings.Join(lines, "\n")
 }
 
-// histogram splits values into at most buckets ranges spanning the observed
-// minimum and maximum, so the chart adapts to the data instead of fixed edges.
+// histogram spans the observed range in at most buckets ranges.
 func histogram(values []float64, format func(float64) string) ([]string, []int) {
 	const buckets = 5
 	if len(values) == 0 {
@@ -234,7 +229,6 @@ func modelRankGraphs(metrics map[string]model.Metrics, width int) string {
 	return rankGraphs("Mean score · full success by model", labelled, width)
 }
 
-// agentModelMatrix renders mean score and attempt count per agent and model.
 func agentModelMatrix(matrix model.AgentModelMatrix, width int) string {
 	lines := []string{components.Section(width, "Mean score by agent and model")}
 	if len(matrix.Models) == 0 {

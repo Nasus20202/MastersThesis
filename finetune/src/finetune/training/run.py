@@ -19,10 +19,8 @@ One run, in order (``run``):
    run that is cut off keeps its finished epochs.
 6. **Evaluate** again and save the adapter.
 
-The loss is the mean cross-entropy over target tokens (``finetune.data.rows``),
-computed from the last hidden state in chunks of target positions, each chunk
-recomputed in the backward pass, so the full logits matrix (sequence x
-vocabulary, 262K for Gemma) is never held in memory.
+The loss is ``finetune.training.loss`` over the target tokens of
+``finetune.data.rows``.
 
 Outputs in ``--out``: ``metrics.json``, rewritten after every phase so that a
 failure keeps what was measured, ``adapter-epoch-N/`` and ``adapter/``.

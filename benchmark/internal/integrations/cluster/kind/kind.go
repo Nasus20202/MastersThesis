@@ -41,9 +41,8 @@ func New(executor command.Executor, config Config) (*Cluster, error) {
 	if config.ConfigPath != "" && strings.TrimSpace(config.ConfigPath) == "" {
 		return nil, errors.New("kind cluster config path is invalid")
 	}
-	// Kubeconfigs live in a per-cluster directory so the setup container can
-	// mount it read-write and persist command state (for example a published
-	// image digest) next to the kubeconfig across setup commands.
+	// A per-cluster directory, so the setup container can mount it read-write
+	// and keep state next to the kubeconfig.
 	base := filepath.Join(os.TempDir(), config.Name)
 	return &Cluster{
 		executor:               executor,

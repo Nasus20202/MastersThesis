@@ -44,13 +44,8 @@ type Difference struct {
 	High      float64 `json:"ci_high"`
 }
 
-// Usage is the mean model cost of an attempt and how the agent changed and
-// checked the cluster, over attempts where the agent ran. Unconfirmed counts
-// attempts the agent completed without full success: it reported a repair the
-// grader did not confirm; TurnLimits counts attempts ended by the turn limit.
-// PeakContext and MaxPeakContext are the mean and
-// largest per-attempt peak context; Overflows counts attempts that ran out of
-// context.
+// Usage covers attempts where the agent ran. Unconfirmed counts completed
+// attempts without full success: a repair the grader did not confirm.
 type Usage struct {
 	Attempts       int     `json:"attempts"`
 	Turns          float64 `json:"turns"`
@@ -189,8 +184,6 @@ func macroDifference(attempts, reference []RunAttempt) *Difference {
 	return pairedDifference(differences)
 }
 
-// pairedDifference is the mean of per-scenario differences with its bootstrap
-// interval, or nil without differences.
 func pairedDifference(differences []float64) *Difference {
 	if len(differences) == 0 {
 		return nil
@@ -330,13 +323,11 @@ func criterionRates(attempts, reference []RunAttempt) []CriterionRate {
 	return rates
 }
 
-// Macro is the mean of per-scenario mean scores.
 func Macro(attempts []RunAttempt) float64 {
 	macro, _, _ := outcome(attempts)
 	return macro
 }
 
-// outcome returns the macro score, full-success count and scenario count.
 func outcome(attempts []RunAttempt) (float64, int, int) {
 	means := scenarioMeans(attempts)
 	full := 0
@@ -387,8 +378,6 @@ func onScenarios(attempts []RunAttempt, scenarios map[string]bool) []RunAttempt 
 	return matched
 }
 
-// WriteRunAnalysis stores summary.json and attempts.jsonl with one attempt per
-// line.
 func WriteRunAnalysis(dir string, summaries []RunSummary, attempts []RunAttempt) error {
 	if err := os.MkdirAll(dir, 0o750); err != nil {
 		return err

@@ -25,8 +25,6 @@ from finetune.training.tokens import IGNORE, tokenize  # noqa: E402
 from finetune.training.trainer import Trainer  # noqa: E402
 from tests.conftest import tiny_gemma, tiny_qwen  # noqa: E402
 
-# ---------------------------------------------------------------- fixtures
-
 
 @pytest.fixture(scope="module")
 def rows():
@@ -126,9 +124,6 @@ def run_args(tmp_path, checkpoint, rows, name, *extra):
             *extra,
         ]
     )
-
-
-# ---------------------------------------------------------------- tests
 
 
 def test_labels_cover_exactly_the_target_spans(rows, tokenizer, name):

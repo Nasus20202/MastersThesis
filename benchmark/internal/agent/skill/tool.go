@@ -31,8 +31,6 @@ type skillEvidence struct {
 	Reference string `json:"reference,omitempty"`
 }
 
-// routingSystemPrompt appends the name and description of every skill to the
-// base prompt.
 func routingSystemPrompt(basePrompt string, files fs.FS) (string, error) {
 	if strings.TrimSpace(basePrompt) == "" {
 		return "", errors.New("skill system prompt is required")
@@ -138,7 +136,6 @@ func readReference(files fs.FS, name, reference string) (string, error) {
 	return string(data), nil
 }
 
-// discoverSkillPaths maps each skill directory name to its SKILL.md.
 func discoverSkillPaths(files fs.FS) (map[string]string, error) {
 	root := skillRoot(files)
 	entries, err := fs.ReadDir(files, root)
@@ -166,7 +163,6 @@ func discoverSkillPaths(files fs.FS) (map[string]string, error) {
 	return paths, nil
 }
 
-// discoverReferences maps each reference file name of a skill to its path.
 func discoverReferences(files fs.FS, name string) (map[string]string, error) {
 	directory := path.Join(skillRoot(files), name, "references")
 	entries, err := fs.ReadDir(files, directory)
@@ -235,7 +231,6 @@ func readSkillDocument(files fs.FS, name string) (skillMetadata, string, error) 
 	return metadata, body, nil
 }
 
-// parseSkillDocument splits SKILL.md into its YAML front matter and body.
 func parseSkillDocument(content, name string) (skillMetadata, string, error) {
 	lines := strings.Split(content, "\n")
 	if len(lines) < 3 || strings.TrimSpace(lines[0]) != "---" {
