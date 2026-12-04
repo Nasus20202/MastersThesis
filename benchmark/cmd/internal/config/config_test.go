@@ -80,3 +80,14 @@ func TestLoadRejectsMalformedAndMissingFiles(t *testing.T) {
 		assert.ErrorContains(t, err, "read benchmark config")
 	})
 }
+
+func TestHarnessAblationOverlaySwitchesEveryMechanismOff(t *testing.T) {
+	full, err := Load("../../../config.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, HarnessMechanismsConfig{CheckBeforeFinishing: true, PatchSyntaxCheck: true, ServerDryRun: true, RolloutWait: true, Inspect: true, LoopNotice: true}, full.Agents.Harness.Mechanisms)
+
+	ablation, err := Load("../../../config.yaml", "../../../config-harness-ablation.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, HarnessMechanismsConfig{}, ablation.Agents.Harness.Mechanisms)
+	assert.Equal(t, full.Agents.Harness.SystemPromptFile, ablation.Agents.Harness.SystemPromptFile)
+}

@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
+	"slices"
 	"strings"
 	"text/tabwriter"
 
@@ -227,6 +229,10 @@ func printUsage(output io.Writer, summary analysis.RunSummary) {
 		fmt.Fprintf(output, "%s: %d agent attempts, mean %.1f turns, %.0f prompt tokens, %.0f completion tokens\n", label, usage.Attempts, usage.Turns, usage.Prompt, usage.Completion)
 		fmt.Fprintf(output, "  peak context: mean %.0f, max %d tokens; %d attempts ran out of context\n", usage.PeakContext, usage.MaxPeakContext, usage.Overflows)
 		fmt.Fprintf(output, "  %d kubectl changes, %d failed, %d kubectl edit; rollout status in %d attempts; %d completed without full success; %d ended at the turn limit\n", usage.Changes, usage.FailedChanges, usage.Edits, usage.RolloutStatus, usage.Unconfirmed, usage.TurnLimits)
+		for _, mechanism := range slices.Sorted(maps.Keys(usage.Mechanisms)) {
+			entry := usage.Mechanisms[mechanism]
+			fmt.Fprintf(output, "  harness %s: %d firings in %d attempts\n", mechanism, entry.Firings, entry.Attempts)
+		}
 	}
 	mean("usage", summary.Usage)
 	if summary.ReferenceUsage != nil {

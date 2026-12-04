@@ -65,6 +65,14 @@ type Usage struct {
 	RolloutStatus  int     `json:"rollout_status_attempts"`
 	Unconfirmed    int     `json:"unconfirmed_attempts"`
 	TurnLimits     int     `json:"turn_limit_attempts"`
+	// Mechanisms holds, per Harness mechanism, its firings and the attempts
+	// in which it fired at least once.
+	Mechanisms map[string]MechanismUsage `json:"mechanisms,omitempty"`
+}
+
+type MechanismUsage struct {
+	Firings  int `json:"firings"`
+	Attempts int `json:"attempts"`
 }
 
 // CriterionRate is the pass rate of one scenario criterion. Criterion IDs are
@@ -262,6 +270,17 @@ func usage(attempts []RunAttempt) Usage {
 		}
 		if attempt.Termination == "turn_limit" {
 			result.TurnLimits++
+		}
+		for mechanism, count := range attempt.Mechanisms {
+			if result.Mechanisms == nil {
+				result.Mechanisms = map[string]MechanismUsage{}
+			}
+			entry := result.Mechanisms[mechanism]
+			entry.Firings += count
+			if count > 0 {
+				entry.Attempts++
+			}
+			result.Mechanisms[mechanism] = entry
 		}
 	}
 	if result.Attempts > 0 {

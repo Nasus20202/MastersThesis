@@ -201,6 +201,23 @@ func TestSummarizeReportsUsageAndCriteriaAgainstReference(t *testing.T) {
 	}, summary.Criteria)
 }
 
+func TestSummarizeCountsHarnessMechanisms(t *testing.T) {
+	attempts := []RunAttempt{
+		{Scenario: "a", AgentRan: true, Mechanisms: map[string]int{"inspect": 2, "loop_notice": 0}},
+		{Scenario: "a", AgentRan: true, Mechanisms: map[string]int{"inspect": 1, "loop_notice": 1}},
+		{Scenario: "a", AgentRan: true},
+	}
+
+	summary := Summarize("harness", attempts, nil)
+
+	assert.Equal(t, map[string]MechanismUsage{"inspect": {Firings: 3, Attempts: 2}, "loop_notice": {Firings: 1, Attempts: 1}}, summary.Usage.Mechanisms)
+
+	benchmark := results.AttemptResult{ScenarioID: "app", Agent: &common.Result{Harness: &common.MechanismEvidence{Counts: map[string]int{"inspect": 2}}}}
+	attempt, err := NewRunAttempt("run", results.Attempt{Benchmark: &benchmark}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"inspect": 2}, attempt.Mechanisms)
+}
+
 func TestNewRunAttemptRecordsCostAndDuration(t *testing.T) {
 	timings := func(predicted int, ms float64, drafted, accepted int) common.ResponseEvidence {
 		return common.ResponseEvidence{Response: inference.Result{Timings: &inference.Timings{PredictedN: predicted, PredictedMS: ms, DraftN: drafted, DraftNAccepted: accepted}}}

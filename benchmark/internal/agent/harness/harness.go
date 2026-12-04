@@ -31,6 +31,8 @@ type Mechanisms struct {
 	CheckBeforeFinishing bool // A
 	PatchSyntaxCheck     bool // B
 	ServerDryRun         bool // C
+	RolloutWait          bool // D
+	Inspect              bool // E
 	LoopNotice           bool // F
 
 	Check       CheckLimits // of A
@@ -49,6 +51,12 @@ func (m Mechanisms) names() []string {
 	}
 	if m.ServerDryRun {
 		names = append(names, dryRunMechanism)
+	}
+	if m.RolloutWait {
+		names = append(names, rolloutMechanism)
+	}
+	if m.Inspect {
+		names = append(names, inspectMechanism)
 	}
 	if m.LoopNotice {
 		names = append(names, loopMechanism)
@@ -88,6 +96,12 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	}
 	tools = append(tools, skill.Tools(files)...)
 	tools = append(tools, rag.SearchTool(search))
+	if mechanisms.RolloutWait {
+		tools = append(tools, rolloutTool{shell: shell, recorder: recorder, now: time.Now, sleep: sleepContext})
+	}
+	if mechanisms.Inspect {
+		tools = append(tools, inspectTool{shell: shell, recorder: recorder})
+	}
 
 	hooks := common.Hooks{Recorder: recorder}
 	var loop *loopState

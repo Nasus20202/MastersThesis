@@ -76,6 +76,9 @@ type RunAttempt struct {
 	RolloutStatus bool     `json:"rollout_status"`
 	Sources       []string `json:"sources"`
 	Searches      []Search `json:"searches,omitempty"`
+	// Mechanisms counts the Harness mechanisms' firings (#34); empty for
+	// other conditions.
+	Mechanisms map[string]int `json:"mechanisms,omitempty"`
 }
 
 func (a RunAttempt) SourceRetrieved() bool {
@@ -191,6 +194,9 @@ func NewRunAttempt(runID string, loaded results.Attempt, sources []string) (RunA
 	attempt.PeakContext = result.Agent.TokenUsage.PeakContextTokens
 	attempt.Overflow = result.Agent.ContextOverflow
 	attempt.Duration = result.Agent.DurationSeconds
+	if result.Agent.Harness != nil {
+		attempt.Mechanisms = result.Agent.Harness.Counts
+	}
 	for _, response := range result.Agent.Responses {
 		if timings := response.Response.Timings; timings != nil {
 			attempt.Predicted += timings.PredictedN
