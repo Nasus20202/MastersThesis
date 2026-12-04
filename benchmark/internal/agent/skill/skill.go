@@ -24,10 +24,7 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	if strings.TrimSpace(systemPrompt) == "" {
 		systemPrompt = defaultSystemPrompt
 	}
-	if files == nil {
-		files = defaultSkillFiles
-	}
-	prompt, err := routingSystemPrompt(systemPrompt, files)
+	prompt, err := RoutingPrompt(systemPrompt, files)
 	if err != nil {
 		return nil, err
 	}
@@ -35,6 +32,25 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	if err != nil {
 		return nil, err
 	}
-	tools = append(tools, skillTool{files: files}, referenceTool{files: files})
-	return common.NewCondition("skill", client, tools, config, prompt, nil)
+	return common.NewCondition("skill", client, append(tools, Tools(files)...), config, prompt, nil)
+}
+
+// RoutingPrompt appends the list of available skills to prompt. Nil files use
+// the embedded skills directory.
+func RoutingPrompt(prompt string, files fs.FS) (string, error) {
+	return routingSystemPrompt(prompt, skillFiles(files))
+}
+
+// Tools returns the load_skill and load_reference tools over files. Nil files
+// use the embedded skills directory.
+func Tools(files fs.FS) []common.Tool {
+	files = skillFiles(files)
+	return []common.Tool{skillTool{files: files}, referenceTool{files: files}}
+}
+
+func skillFiles(files fs.FS) fs.FS {
+	if files == nil {
+		return defaultSkillFiles
+	}
+	return files
 }

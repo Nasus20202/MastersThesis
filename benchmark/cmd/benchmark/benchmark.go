@@ -73,7 +73,7 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 	}
 	var search *ragagent.Search
 	var retrievalProvenance *results.RetrievalProvenance
-	if slices.Contains(agentNames, commandagent.RAG) {
+	if slices.ContainsFunc(agentNames, commandagent.NeedsSearch) {
 		var provenance results.RetrievalProvenance
 		search, provenance, err = commandagent.OpenSearch(ctx, options.config.Retrieval)
 		if err != nil {
