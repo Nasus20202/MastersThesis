@@ -94,7 +94,7 @@ func TestRunOffersBashAndSearch(t *testing.T) {
 	assert.Equal(t, "Restore the application.", client.messages[1].Content)
 	require.Len(t, client.tools, 2)
 	assert.Equal(t, "bash", client.tools[0].Name)
-	assert.Equal(t, searchToolName, client.tools[1].Name)
+	assert.Equal(t, common.SearchToolName, client.tools[1].Name)
 }
 
 func TestNewRequiresSearch(t *testing.T) {

@@ -197,6 +197,8 @@ func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.
 		CheckBeforeFinishing: on.CheckBeforeFinishing,
 		PatchSyntaxCheck:     on.PatchSyntaxCheck,
 		ServerDryRun:         on.ServerDryRun,
+		RolloutWait:          on.RolloutWait,
+		Inspect:              on.Inspect,
 		LoopNotice:           on.LoopNotice,
 		Check: harnessagent.CheckLimits{
 			MaxFirings: limits.CheckMaxFirings,

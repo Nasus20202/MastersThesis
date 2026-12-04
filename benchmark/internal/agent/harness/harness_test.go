@@ -104,6 +104,22 @@ func TestRunOffersSkillAndSearchTools(t *testing.T) {
 	assert.Equal(t, "Restore the application.", client.messages[1].Content)
 }
 
+func TestAllMechanismsAddTheTwoToolsAndNoPromptText(t *testing.T) {
+	client := &testClient{}
+	all := Mechanisms{CheckBeforeFinishing: true, PatchSyntaxCheck: true, ServerDryRun: true, RolloutWait: true, Inspect: true, LoopNotice: true}
+	agent, err := New(client, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1, FileTools: true}, "", nil, testSearch(t), all)
+	require.NoError(t, err)
+
+	_, err = agent.Run(context.Background(), "Restore the application.")
+	require.NoError(t, err)
+	var names []string
+	for _, tool := range client.tools {
+		names = append(names, tool.Name)
+	}
+	assert.Equal(t, []string{"bash", "read_file", "write_file", "edit_file", "load_skill", "load_reference", "search_docs", "rollout_wait", "inspect"}, names)
+	assert.True(t, strings.HasPrefix(client.messages[0].Content, defaultSystemPrompt+"\n\nAvailable skills:\n"), "the mechanisms add no prompt text")
+}
+
 func TestNewRequiresSearch(t *testing.T) {
 	_, err := New(&testClient{}, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1}, "", nil, nil, Mechanisms{})
 	assert.ErrorContains(t, err, "search index is required")

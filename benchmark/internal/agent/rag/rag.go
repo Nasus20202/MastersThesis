@@ -21,8 +21,6 @@ import (
 //go:embed prompt.md
 var defaultSystemPrompt string
 
-const searchToolName = "search_docs"
-
 // Search is the configured retrieval over one opened index. It is read-only
 // and shared by concurrent attempts.
 type Search struct {
@@ -56,7 +54,7 @@ type searchTool struct{ search *Search }
 
 func (searchTool) Definition() inference.Tool {
 	return inference.Tool{
-		Name:        searchToolName,
+		Name:        common.SearchToolName,
 		Description: "Search the official Kubernetes documentation and return the most relevant excerpts.",
 		Parameters:  json.RawMessage(`{"type":"object","properties":{"query":{"type":"string","description":"Short search query"}},"required":["query"],"additionalProperties":false}`),
 	}
@@ -75,7 +73,7 @@ func (t searchTool) Execute(ctx context.Context, call inference.ToolCall) common
 		Query string `json:"query"`
 	}
 	if err := json.Unmarshal([]byte(call.Arguments), &arguments); err != nil {
-		return common.Failed(fmt.Errorf("malformed %s arguments: %w", searchToolName, err), nil)
+		return common.Failed(fmt.Errorf("malformed %s arguments: %w", common.SearchToolName, err), nil)
 	}
 	query := strings.TrimSpace(arguments.Query)
 	if query == "" {

@@ -84,9 +84,9 @@ func TestNewRunAttemptOrdersSearchesAgainstFirstChange(t *testing.T) {
 		Grading:    orchestration.GradingResult{Score: 1, FullSuccess: true},
 		Agent: &common.Result{Termination: "completed", Inference: inference.Metadata{Model: "gemma"}, ContextOverflow: true, TokenUsage: common.TokenUsage{PeakContextTokens: 31000}, ToolCalls: []common.ToolCallEvidence{
 			{Call: inference.ToolCall{Name: "bash", Arguments: `{"command":"kubectl get svc"}`}},
-			{Call: inference.ToolCall{Name: SearchToolName}, Details: hits("other.md", "service.md")},
+			{Call: inference.ToolCall{Name: common.SearchToolName}, Details: hits("other.md", "service.md")},
 			{Call: inference.ToolCall{Name: "bash", Arguments: `{"command":"kubectl patch svc app -p '{}'"}`}},
-			{Call: inference.ToolCall{Name: SearchToolName}, Details: hits("other.md"), Error: "search failed"},
+			{Call: inference.ToolCall{Name: common.SearchToolName}, Details: hits("other.md"), Error: "search failed"},
 		}},
 	}
 
@@ -199,6 +199,23 @@ func TestSummarizeReportsUsageAndCriteriaAgainstReference(t *testing.T) {
 		{Scenario: "a", ID: "ready", Passed: 2, Total: 3, ReferencePassed: 0, ReferenceTotal: 1, ReferenceAvailable: true},
 		{Scenario: "a", ID: "svc", Passed: 1, Total: 2, ReferencePassed: 0, ReferenceTotal: 1, ReferenceAvailable: true},
 	}, summary.Criteria)
+}
+
+func TestSummarizeCountsHarnessMechanisms(t *testing.T) {
+	attempts := []RunAttempt{
+		{Scenario: "a", AgentRan: true, Mechanisms: map[string]int{"inspect": 2, "loop_notice": 0}},
+		{Scenario: "a", AgentRan: true, Mechanisms: map[string]int{"inspect": 1, "loop_notice": 1}},
+		{Scenario: "a", AgentRan: true},
+	}
+
+	summary := Summarize("harness", attempts, nil)
+
+	assert.Equal(t, map[string]MechanismUsage{"inspect": {Firings: 3, Attempts: 2}, "loop_notice": {Firings: 1, Attempts: 1}}, summary.Usage.Mechanisms)
+
+	benchmark := results.AttemptResult{ScenarioID: "app", Agent: &common.Result{Harness: &common.MechanismEvidence{Counts: map[string]int{"inspect": 2}}}}
+	attempt, err := NewRunAttempt("run", results.Attempt{Benchmark: &benchmark}, nil)
+	require.NoError(t, err)
+	assert.Equal(t, map[string]int{"inspect": 2}, attempt.Mechanisms)
 }
 
 func TestNewRunAttemptRecordsCostAndDuration(t *testing.T) {

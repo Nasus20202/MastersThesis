@@ -11,8 +11,11 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// BashToolName is the name of the bash tool, which the Harness wraps.
-const BashToolName = "bash"
+// Tool names that the Harness and the analysis look up.
+const (
+	BashToolName   = "bash"
+	SearchToolName = "search_docs" // the RAG condition's search tool
+)
 
 const truncatedCommandOutputMarker = "\n[command output truncated; full stdout/stderr is preserved in evidence]\n"
 

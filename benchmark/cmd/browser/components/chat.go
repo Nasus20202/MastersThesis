@@ -6,11 +6,13 @@ package components
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 
 	"charm.land/lipgloss/v2"
 
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/browser/ui"
+	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
@@ -29,9 +31,32 @@ type Layout struct {
 }
 
 // Build renders the messages into a layout for the given cursor and expansion
-// state.
-func Build(messages []inference.Message, cursor int, expanded map[int]bool, renderer *ui.Renderer, width int) Layout {
-	return flatten(render(messages, expanded, renderer), cursor, width)
+// state. Messages that a Harness mechanism wrote or changed, as its firings
+// record, carry the mechanism's name in their title.
+func Build(messages []inference.Message, firings []common.Firing, cursor int, expanded map[int]bool, renderer *ui.Renderer, width int) Layout {
+	return flatten(render(messages, harnessMarks(messages, firings), expanded, renderer), cursor, width)
+}
+
+// harnessMarks maps a message index to the mechanisms that fired on it: the
+// user or tool messages of the firing's turn that contain its text.
+func harnessMarks(messages []inference.Message, firings []common.Firing) map[int][]string {
+	marks := map[int][]string{}
+	turn := 0
+	for index, message := range messages {
+		if message.Role == "assistant" {
+			turn++
+			continue
+		}
+		if message.Role != "user" && message.Role != "tool" {
+			continue
+		}
+		for _, firing := range firings {
+			if firing.Turn == turn && firing.Text != "" && strings.Contains(message.Content, firing.Text) && !slices.Contains(marks[index], firing.Mechanism) {
+				marks[index] = append(marks[index], firing.Mechanism)
+			}
+		}
+	}
+	return marks
 }
 
 type card struct {
@@ -42,7 +67,7 @@ type card struct {
 	titleStyle lipgloss.Style
 }
 
-func render(messages []inference.Message, expanded map[int]bool, renderer *ui.Renderer) []card {
+func render(messages []inference.Message, marks map[int][]string, expanded map[int]bool, renderer *ui.Renderer) []card {
 	cards := make([]card, 0, len(messages))
 	for index, message := range messages {
 		limit := collapseLimit
@@ -60,13 +85,18 @@ func render(messages []inference.Message, expanded map[int]bool, renderer *ui.Re
 			})
 		}
 		if strings.TrimSpace(message.Content) != "" {
-			cards = append(cards, card{
+			item := card{
 				owner:      index,
 				title:      message.Role,
 				body:       collapse(renderer.Render(message.Content), limit, isExpanded),
 				border:     roleBorder(message.Role),
 				titleStyle: roleTitleStyle(message.Role),
-			})
+			}
+			if mechanisms := marks[index]; len(mechanisms) > 0 {
+				item.title += " · harness: " + strings.Join(mechanisms, ", ")
+				item.border, item.titleStyle = ui.Accent, ui.BadgeHarness
+			}
+			cards = append(cards, item)
 		}
 		for _, call := range message.ToolCalls {
 			cards = append(cards, card{

@@ -80,3 +80,12 @@ func TestLoadRejectsMalformedAndMissingFiles(t *testing.T) {
 		assert.ErrorContains(t, err, "read benchmark config")
 	})
 }
+
+func TestDefaultConfigRunsTheFullHarnessWithTheLimitsOfD067(t *testing.T) {
+	config, err := Load("../../../config.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, HarnessMechanismsConfig{CheckBeforeFinishing: true, PatchSyntaxCheck: true, ServerDryRun: true, RolloutWait: true, Inspect: true, LoopNotice: true}, config.Agents.Harness.Mechanisms)
+	assert.Equal(t, HarnessLimitsConfig{
+		CheckMaxFirings: 2, CheckMaxBytes: 2048, CheckMinAgeSeconds: 60, CheckTimeoutSeconds: 30, LoopNoticeRepeats: 3,
+	}, config.Agents.Harness.Limits)
+}
