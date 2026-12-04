@@ -11,12 +11,10 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/results"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/scenario"
 )
-
-// SearchToolName is the RAG condition's search tool, as recorded in traces.
-const SearchToolName = "search_docs"
 
 // Search is one recorded search_docs call. SourceRank is the rank of the first
 // hit from one of the scenario's source pages, or 0 when none was returned.
@@ -206,7 +204,7 @@ func NewRunAttempt(runID string, loaded results.Attempt, sources []string) (RunA
 	}
 	for index, call := range result.Agent.ToolCalls {
 		switch call.Call.Name {
-		case "bash":
+		case common.BashToolName:
 			var arguments struct {
 				Command string `json:"command"`
 			}
@@ -220,7 +218,7 @@ func NewRunAttempt(runID string, loaded results.Attempt, sources []string) (RunA
 				return RunAttempt{}, fmt.Errorf("%s attempt %d: %w", result.ScenarioID, result.Attempt, err)
 			}
 			attempt.observeCommand(index, arguments.Command, output.ExitCode)
-		case SearchToolName:
+		case common.SearchToolName:
 			search, err := newSearch(index, call.Details, attempt.Sources)
 			if err != nil {
 				return RunAttempt{}, fmt.Errorf("%s attempt %d: %w", result.ScenarioID, result.Attempt, err)

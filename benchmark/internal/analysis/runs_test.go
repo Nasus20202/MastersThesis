@@ -84,9 +84,9 @@ func TestNewRunAttemptOrdersSearchesAgainstFirstChange(t *testing.T) {
 		Grading:    orchestration.GradingResult{Score: 1, FullSuccess: true},
 		Agent: &common.Result{Termination: "completed", Inference: inference.Metadata{Model: "gemma"}, ContextOverflow: true, TokenUsage: common.TokenUsage{PeakContextTokens: 31000}, ToolCalls: []common.ToolCallEvidence{
 			{Call: inference.ToolCall{Name: "bash", Arguments: `{"command":"kubectl get svc"}`}},
-			{Call: inference.ToolCall{Name: SearchToolName}, Details: hits("other.md", "service.md")},
+			{Call: inference.ToolCall{Name: common.SearchToolName}, Details: hits("other.md", "service.md")},
 			{Call: inference.ToolCall{Name: "bash", Arguments: `{"command":"kubectl patch svc app -p '{}'"}`}},
-			{Call: inference.ToolCall{Name: SearchToolName}, Details: hits("other.md"), Error: "search failed"},
+			{Call: inference.ToolCall{Name: common.SearchToolName}, Details: hits("other.md"), Error: "search failed"},
 		}},
 	}
 
