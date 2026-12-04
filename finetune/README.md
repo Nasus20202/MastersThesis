@@ -47,7 +47,7 @@ uv run modal run --detach --name <name> -m finetune.modal \
 uv run modal volume get finetune-results <run> <dir>
 
 # Served perplexity of one adapter (local Vulkan GPU; needs the served GGUF
-# in benchmark/models)
+# in inference/models)
 cd finetune && uv run --locked python -m finetune.serving.llama \
   --student gemma-4-e4b --adapter <run>/gemma-4-e4b-lora/adapter \
   --eval <run>/data/gemma-4-e4b/eval.jsonl --out <dir>

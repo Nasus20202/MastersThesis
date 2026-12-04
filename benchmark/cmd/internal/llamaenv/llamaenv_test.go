@@ -1,6 +1,8 @@
 package llamaenv
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -116,4 +118,21 @@ func TestNewChatClientRecordsRuntimeSettingsOnlyForLocalServer(t *testing.T) {
 	client, err = NewChatClient()
 	require.NoError(t, err)
 	assert.Nil(t, client.Metadata().RuntimeSettings)
+}
+
+func TestRemoteServerGetsTheAPIKey(t *testing.T) {
+	var got string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("Authorization")
+		_, _ = w.Write([]byte(`{"data":[{"index":0,"embedding":[1]}]}`))
+	}))
+	defer server.Close()
+	t.Setenv(envEmbeddingModelName, "embeddinggemma")
+	t.Setenv(envEmbeddingBaseURL, server.URL)
+	t.Setenv(envLlamaAPIKey, "secret")
+	client, err := NewEmbeddingClient()
+	require.NoError(t, err)
+	_, err = client.Embed(t.Context(), []string{"text"})
+	require.NoError(t, err)
+	assert.Equal(t, "Bearer secret", got)
 }

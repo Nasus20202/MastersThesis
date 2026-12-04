@@ -1,0 +1,321 @@
+name: Benchmark shards
+
+# Runs the benchmark in shards against an OpenAI-compatible llama.cpp server
+# that the caller started (benchmark-vast.yaml), and merges the shard runs.
+# The caller uploads its server provenance as the inference-server artifact.
+
+on:
+  workflow_call:
+    inputs:
+      model:
+        type: string
+        required: true
+      scenario:
+        type: string
+        default: ""
+      tag:
+        type: string
+        default: ""
+      agent:
+        type: string
+        default: all
+      repeat:
+        type: number
+        default: 1
+      config:
+        type: string
+        default: ""
+      benchmark_parallel:
+        type: number
+        default: 4
+      agent_parallel:
+        type: number
+        default: 0
+      shards:
+        type: number
+        default: 4
+      continue_from:
+        type: string
+        default: ""
+      slots:
+        description: Agent slots of the server's model, shared by the shards
+        type: number
+        required: true
+      llama_base_url:
+        type: string
+        required: true
+      embedding_base_url:
+        type: string
+        required: true
+      provider:
+        description: Names the retrieval index cache, which the provider's embedding server builds
+        type: string
+        required: true
+    secrets:
+      llama_api_key:
+        required: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  MODEL_PROFILE: benchmark/model-profiles/${{ inputs.model }}.env
+  SCENARIO: ${{ inputs.scenario }}
+  TAG: ${{ inputs.tag }}
+  AGENT: ${{ inputs.agent }}
+  REPEAT: ${{ inputs.repeat }}
+  CONFIG: ${{ inputs.config }}
+  BENCHMARK_PARALLEL: ${{ inputs.benchmark_parallel }}
+  CONTINUE_FROM: ${{ inputs.continue_from }}
+  AGENT_PARALLEL: ${{ inputs.agent_parallel || inputs.benchmark_parallel }}
+  LLAMA_BASE_URL: ${{ inputs.llama_base_url }}
+  EMBEDDING_BASE_URL: ${{ inputs.embedding_base_url }}
+  LLAMA_API_KEY: ${{ secrets.llama_api_key }}
+
+jobs:
+  prepare:
+    name: Build images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      rag: ${{ steps.plan.outputs.rag }}
+      counts: ${{ steps.plan.outputs.counts }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: benchmark/go.mod
+          cache-dependency-path: benchmark/go.sum
+
+      - name: Plan shards
+        id: plan
+        env:
+          SHARDS: ${{ inputs.shards }}
+        run: |
+          shards=$(.github/scripts/benchmark-shards.sh "$SHARDS")
+          echo "shards=$shards" | tee -a "$GITHUB_OUTPUT"
+          # Scenarios per shard, for the shard job names.
+          echo "counts=$(jq -c 'map(split(" ") | length)' <<<"$shards")" | tee -a "$GITHUB_OUTPUT"
+          [[ ",$AGENT," =~ ,(all|rag|harness), ]] && rag=true || rag=false
+          echo "rag=$rag" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build sandbox image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: benchmark/docker/sandbox
+          file: benchmark/docker/sandbox/Dockerfile.ubuntu-26.04
+          tags: benchmark-sandbox:ubuntu-26.04
+          load: true
+          cache-from: type=gha,scope=benchmark-sandbox:ubuntu-26.04
+          cache-to: type=gha,mode=max,scope=benchmark-sandbox:ubuntu-26.04
+
+      - name: Build setup image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: benchmark/docker/setup
+          file: benchmark/docker/setup/Dockerfile.ubuntu-26.04
+          tags: benchmark-setup:ubuntu-26.04
+          load: true
+          cache-from: type=gha,scope=benchmark-setup:ubuntu-26.04
+          cache-to: type=gha,mode=max,scope=benchmark-setup:ubuntu-26.04
+
+      - name: Export images
+        run: docker save benchmark-sandbox:ubuntu-26.04 benchmark-setup:ubuntu-26.04 | gzip -1 > benchmark-images.tar.gz
+
+      - name: Upload images
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: benchmark-images
+          path: benchmark-images.tar.gz
+          compression-level: 0
+          retention-days: 1
+
+  index:
+    name: Build retrieval index
+    needs: prepare
+    if: needs.prepare.outputs.rag == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore index
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: benchmark/corpus/rag-*.sqlite
+          key: retrieval-index-${{ inputs.provider }}-${{ hashFiles('benchmark/retrieval.env', 'benchmark/config.yaml', 'benchmark/internal/retrieval/**', 'benchmark/cmd/retrieval/**', 'inference/docker-compose.cuda.yaml', 'inference/docker-compose.cpu.yaml') }}
+
+      - name: Set up Go
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: benchmark/go.mod
+          cache-dependency-path: benchmark/go.sum
+
+      - name: Build index
+        if: steps.cache.outputs.cache-hit != 'true'
+        timeout-minutes: 45
+        run: |
+          make corpus-download
+          make retrieval-index CHUNKING="$(yq .retrieval.chunking benchmark/config.yaml)"
+
+      - name: Upload index
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: retrieval-index
+          path: benchmark/corpus/rag-*.sqlite
+          retention-days: 1
+
+  benchmark:
+    name: Shard ${{ strategy.job-index }} · ${{ fromJSON(needs.prepare.outputs.counts)[strategy.job-index] }} scenarios
+    needs: [prepare, index]
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.index.result != 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    strategy:
+      fail-fast: false
+      matrix:
+        scenarios: ${{ fromJSON(needs.prepare.outputs.shards) }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: benchmark/go.mod
+          cache-dependency-path: benchmark/go.sum
+
+      - name: Install Kind and kubectl
+        uses: helm/kind-action@ef37e7f390d99f746eb8b610417061a60e82a6cc # v1
+        with:
+          # renovate: datasource=github-releases depName=kubernetes-sigs/kind
+          version: v0.33.0
+          install_only: true
+          # renovate: datasource=github-releases depName=kubernetes/kubernetes
+          kubectl_version: v1.37.0
+
+      # The kind clusters share the runner's inotify limits. With 3 or 4 clusters at once,
+      # the scenarios that need cluster Services failed setup (29 Nov); kind's
+      # known-issues page gives these values.
+      - name: Raise inotify limits
+        run: sudo sysctl fs.inotify.max_user_watches=524288 fs.inotify.max_user_instances=512
+
+      - name: Download images
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: benchmark-images
+
+      - name: Load images
+        run: gunzip -c benchmark-images.tar.gz | docker load && rm benchmark-images.tar.gz
+
+      - name: Download retrieval index
+        if: needs.prepare.outputs.rag == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: retrieval-index
+          path: benchmark/corpus
+
+      - name: Build benchmark
+        run: make build
+
+      # A serverless provider may have stopped an idle container; the request
+      # starts it again, which takes minutes with the models cached.
+      - name: Check the server
+        timeout-minutes: 15
+        run: |
+          auth="Authorization: Bearer $LLAMA_API_KEY"
+          until curl -sf -H "$auth" "$LLAMA_BASE_URL/health" >/dev/null; do sleep 10; done
+          echo "llama.cpp $(curl -sf -H "$auth" "$LLAMA_BASE_URL/props" | jq -r .build_info) serves: $(curl -sf -H "$auth" "$LLAMA_BASE_URL/v1/models" | jq -r '[.data[].id] | join(", ")')"
+
+      # The shard's files are already tag-filtered; LLAMA_PARALLEL caps the
+      # concurrent agents. A benchmark waits for a free agent slot before its
+      # agent loop starts, so the wait does not count against the loop timeout.
+      - name: Run benchmark
+        env:
+          SCENARIO: ${{ matrix.scenarios }}
+          TAG: ""
+          SLOTS: ${{ inputs.slots }}
+          SHARDS: ${{ strategy.job-total }}
+        run: |
+          if [[ -n "$CONTINUE_FROM" && "$AGENT" != "prompt" ]]; then
+            echo "::error::continuations use the prompt agent only; set agent=prompt"
+            exit 1
+          fi
+          agents=$((AGENT_PARALLEL < SLOTS / SHARDS ? AGENT_PARALLEL : SLOTS / SHARDS))
+          if ((agents < 1)); then
+            echo "::error::$SHARDS shards cannot share $SLOTS slots"
+            exit 1
+          fi
+          ((agents < AGENT_PARALLEL)) && echo "::warning::$SLOTS slots for $SHARDS shards: $agents agents per shard instead of $AGENT_PARALLEL"
+          echo "Shard ${{ strategy.job-index }}: $(wc -w <<<"$SCENARIO") scenarios × $REPEAT, agent $AGENT, $agents agents at once ($SLOTS slots over $SHARDS shards)" | tee -a "$GITHUB_STEP_SUMMARY"
+          make benchmark BENCHMARK_PARALLEL="$BENCHMARK_PARALLEL" LLAMA_PARALLEL="$agents"
+
+      - name: Clean benchmark resources
+        if: always()
+        run: make docker-cleanup
+
+      - name: Upload shard results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: benchmark-results-${{ strategy.job-index }}
+          path: benchmark/results/
+          if-no-files-found: ignore
+
+  aggregate:
+    name: Aggregate results
+    needs: benchmark
+    if: ${{ always() && needs.benchmark.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: benchmark/go.mod
+          cache-dependency-path: benchmark/go.sum
+
+      - name: Download shard results
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          pattern: benchmark-results-*
+          path: benchmark/results
+          merge-multiple: true
+
+      - name: Download server provenance
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: inference-server
+          path: benchmark/results
+
+      - name: Merge shard runs
+        id: merge
+        run: |
+          run=$(make -s benchmark-merge RUNS="$(cd benchmark/results && ls -d run-*)")
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          .github/scripts/benchmark-summary.sh "benchmark/results/$run" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload results
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: benchmark-results
+          path: |
+            benchmark/results/${{ steps.merge.outputs.run }}
+            benchmark/results/server-*.json

@@ -30,7 +30,7 @@ from finetune.data import render
 from finetune.data.rows import read_rows
 from finetune.serving.models import Conversion, Perplexity, Served
 
-MODELS = ROOT / "benchmark" / "models"
+MODELS = ROOT / "inference" / "models"
 
 
 PPL = re.compile(r"Final estimate: PPL = ([0-9.]+) \+/- ([0-9.]+)")

@@ -10,15 +10,15 @@ run-name: >-
 # With continue_from it continues recorded attempts: the
 # records name their scenarios, so scenario may stay empty.
 # Requires the secrets KAGGLE_API_TOKEN, KIS_API_KEY and KIS_NTFY_TOPIC; KIS_TUNNEL_TOKEN
-# and KIS_TUNNEL_PUBLIC_URL are optional (a named Cloudflare tunnel). The adapter (*-lora-*) profiles
-# also need KIS_HUGGINGFACE_TOKEN, a read-only Hugging Face token that can read the
-# private adapter repositories; the Kaggle kernel downloads the adapters with it.
+# and KIS_TUNNEL_PUBLIC_URL are optional (a named Cloudflare tunnel). HUGGINGFACE_TOKEN, a
+# read-only Hugging Face token, is optional: the kernel downloads the public
+# adapters with it to avoid anonymous rate limits.
 
 on:
   workflow_dispatch:
     inputs:
       model:
-        description: Model profile in benchmark/model-profiles, also the preset in .github/kis/config.toml; *-lora-* profiles add a LoRA adapter, named after its repository (run them with agent=prompt)
+        description: Model profile in benchmark/model-profiles, also the preset in inference/kis/config.toml; *-lora-* profiles add a LoRA adapter, named after its repository (run them with agent=prompt)
         type: choice
         options:
           - gemma-4-e2b
@@ -127,7 +127,7 @@ jobs:
         env:
           SHARDS: ${{ inputs.shards }}
         run: |
-          shards=$(scripts/benchmark-shards.sh "$SHARDS")
+          shards=$(.github/scripts/benchmark-shards.sh "$SHARDS")
           echo "shards=$shards" | tee -a "$GITHUB_OUTPUT"
           # Scenarios per shard, for the shard job names.
           echo "counts=$(jq -c 'map(split(" ") | length)' <<<"$shards")" | tee -a "$GITHUB_OUTPUT"
@@ -196,7 +196,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: benchmark/corpus/rag-*.sqlite
-          key: retrieval-index-kaggle-${{ hashFiles('benchmark/retrieval.env', 'benchmark/config.yaml', 'benchmark/internal/retrieval/**', 'benchmark/cmd/retrieval/**', '.github/kis/config.toml') }}
+          key: retrieval-index-kaggle-${{ hashFiles('benchmark/retrieval.env', 'benchmark/config.yaml', 'benchmark/internal/retrieval/**', 'benchmark/cmd/retrieval/**', 'inference/kis/config.toml') }}
 
       - name: Set up Go
         if: steps.cache.outputs.cache-hit != 'true'
@@ -210,7 +210,7 @@ jobs:
         timeout-minutes: 45
         run: |
           make corpus-download
-          .github/scripts/kis-wait.sh "$RUNNER_TEMP/server.json"
+          inference/kis/wait.sh "$RUNNER_TEMP/server.json"
           make retrieval-index CHUNKING="$(yq .retrieval.chunking benchmark/config.yaml)"
 
       - name: Upload index
@@ -237,15 +237,15 @@ jobs:
         with:
           args: up ${{ inputs.model }}
         env: &kis-env
-          KIS_CONFIG: /github/workspace/.github/kis/config.toml
+          KIS_CONFIG: /github/workspace/inference/kis/config.toml
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           KIS_API_KEY: ${{ secrets.KIS_API_KEY }}
           KIS_NTFY_TOPIC: ${{ secrets.KIS_NTFY_TOPIC }}
           # Optional: a named Cloudflare tunnel (stable URL) instead of a quick tunnel.
           KIS_TUNNEL_TOKEN: ${{ secrets.KIS_TUNNEL_TOKEN }}
           KIS_TUNNEL_PUBLIC_URL: ${{ secrets.KIS_TUNNEL_PUBLIC_URL }}
-          # Needed by the adapter profiles: the adapters are in private repositories.
-          KIS_HUGGINGFACE_TOKEN: ${{ secrets.KIS_HUGGINGFACE_TOKEN }}
+          # Optional: the adapters are public; a token avoids anonymous rate limits.
+          KIS_HUGGINGFACE_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
           KAGGLE_CONFIG_DIR: /tmp/kaggle # the image's user cannot write /github/home
 
   benchmark:
@@ -308,7 +308,7 @@ jobs:
         timeout-minutes: 15
         run: |
           KIS_IMAGE=$(docker image inspect --format '{{index .RepoDigests 0}}' "$KIS_IMAGE") \
-            .github/scripts/kis-wait.sh "benchmark/results/server-${{ strategy.job-index }}.json"
+            inference/kis/wait.sh "benchmark/results/server-${{ strategy.job-index }}.json"
 
       # The shard's files are already tag-filtered; LLAMA_PARALLEL caps the
       # concurrent agents. A benchmark waits for a free agent slot before its
@@ -394,7 +394,7 @@ jobs:
         run: |
           run=$(make -s benchmark-merge RUNS="$(cd benchmark/results && ls -d run-*)")
           echo "run=$run" >> "$GITHUB_OUTPUT"
-          scripts/benchmark-summary.sh "benchmark/results/$run" >> "$GITHUB_STEP_SUMMARY"
+          .github/scripts/benchmark-summary.sh "benchmark/results/$run" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7

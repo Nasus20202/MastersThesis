@@ -13,10 +13,17 @@ Every run costs money: start one only with the researcher's approval
     uv run modal run --detach --name <manifest name> -m finetune.modal \
         --manifest manifests/<name>.yaml [--steps 30] [--gpu L40S]
     uv run modal volume get finetune-results <run> <dir>
+
+With ``--results-dir DIR`` it also copies the whole run folder (provenance,
+data, metrics, logs and adapters) into DIR when training ends. In GitHub
+Actions the run id is a step output and the held-out losses go to the run
+summary.
 """
 
 import datetime
+import json
 import logging
+import os
 import sys
 import tempfile
 from pathlib import Path
@@ -76,6 +83,7 @@ def main(
     manifest: str,
     gpu: str = SETTINGS.gpu,
     steps: int = 0,  # 0: the configured epochs
+    results_dir: str = "",  # where to copy the run folder; empty: nowhere
 ) -> None:
     """Trains the manifest's variants on its data; the run folder carries its name."""
     run = manifests.read(Path(manifest))
@@ -97,12 +105,66 @@ def main(
         session.provenance.commit[:12],
         gpu,
     )
+    github_write("GITHUB_OUTPUT", f"run={run_id}\n")
     outcomes = train_variant.with_options(gpu=gpu).starmap(
         ((run_id, name, steps or None) for name in names), return_exceptions=True
     )
+    failed = []
     for name, outcome in zip(names, outcomes, strict=True):
         if outcome is None:
             log.info("%s: ok", name)
         else:
             log.error("%s: %s", name, outcome)
+            failed.append(name)
     log.info("download: uv run modal volume get %s %s <dir>", SETTINGS.results_volume, run_id)
+    if results_dir:
+        copy_run(run_id, Path(results_dir))
+        github_write("GITHUB_STEP_SUMMARY", summary(run_id, names, Path(results_dir)))
+    if failed:
+        raise SystemExit(f"failed: {', '.join(failed)}")
+
+
+def copy_run(run_id: str, out: Path) -> None:
+    """Copies the run folder from the volume, as ``modal volume get`` would."""
+    for entry in results.listdir(run_id, recursive=True):
+        if entry.type != modal.volume.FileEntryType.FILE:
+            continue
+        target = out / entry.path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with target.open("wb") as fileobj:
+            results.read_file_into_fileobj(entry.path, fileobj)
+
+
+def summary(run_id: str, names: list[str], out: Path) -> str:
+    """Markdown table of each variant's held-out loss without and with its adapter."""
+    rows = [
+        f"## Fine-tuning run `{run_id}`",
+        "",
+        "| Variant | Held-out loss | Training |",
+        "|---|---|---|",
+    ]
+    for name in names:
+        path = out / run_id / name / "metrics.json"
+        if not path.exists():
+            rows.append(f"| {name} | no metrics | |")
+            continue
+        metrics = json.loads(path.read_text())
+        after = metrics.get("eval_after")
+        if after:
+            loss = f"{after['without_adapter']:.3f} → {after['with_adapter']:.3f}"
+        else:
+            loss = (
+                f"not evaluated ({metrics.get('error') or metrics.get('train_error') or 'stopped'})"
+            )
+        seconds = metrics.get("train_seconds")
+        rows.append(
+            f"| {name} | {loss} | {seconds / 60:.0f} min |" if seconds else f"| {name} | {loss} | |"
+        )
+    return "\n".join(rows) + "\n"
+
+
+def github_write(variable: str, text: str) -> None:
+    """Appends to a GitHub Actions file (step outputs or summary); nothing elsewhere."""
+    if path := os.environ.get(variable):
+        with open(path, "a") as file:
+            file.write(text)

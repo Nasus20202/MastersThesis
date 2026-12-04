@@ -1,0 +1,189 @@
+name: Benchmark on Modal
+
+run-name: >-
+  Benchmark (Modal) · ${{ inputs.model }} · agent=${{ inputs.agent }} · ×${{ inputs.repeat }}${{ inputs.scenario && format(' · {0}', inputs.scenario) || '' }}${{ inputs.tag && format(' [{0}]', inputs.tag) || '' }}${{ inputs.continue_from && ' · continue' || '' }} ·
+  ${{ inputs.gpu }} · ${{ inputs.shards }} shards, ${{ inputs.slots }} slots
+
+# Runs the benchmark against llama.cpp on Modal (inference/, python -m
+# inference.modal): the chat models on a Modal GPU, the embedding model on CPU,
+# paid per second from the workspace's monthly credit. The app is stopped after
+# the run, also after failures and cancellations; an idle container would stop
+# by itself after 20 minutes. Requires the secrets MODAL_TOKEN_ID,
+# MODAL_TOKEN_SECRET and LLAMA_API_KEY (the servers' Bearer key); the adapter
+# (*-lora-*) profiles also need HUGGINGFACE_TOKEN.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model profile in benchmark/model-profiles; *-lora-* profiles add a LoRA adapter (run them with agent=prompt)
+        type: choice
+        options:
+          - gemma-4-e2b
+          - gemma-4-e4b
+          - qwen35-4b
+          - qwen35-9b
+          - gemma-4-e2b-lora-qwen35-9b-data
+          - gemma-4-e4b-lora-qwen35-9b-data
+          - qwen35-4b-lora-qwen35-9b-data
+          - qwen35-9b-lora-qwen35-9b-data
+          - gemma-4-e2b-lora-deepseek-flash-data
+          - gemma-4-e4b-lora-deepseek-flash-data
+          - qwen35-4b-lora-deepseek-flash-data
+          - qwen35-9b-lora-deepseek-flash-data
+          - gemma-4-e2b-lora-qwen35-9b-truncated
+          - gemma-4-e4b-lora-qwen35-9b-truncated
+          - qwen35-4b-lora-qwen35-9b-truncated
+          - qwen35-9b-lora-qwen35-9b-truncated
+          - gemma-4-e2b-lora-qwen35-9b-continued
+          - gemma-4-e4b-lora-qwen35-9b-continued
+          - qwen35-4b-lora-qwen35-9b-continued
+          - qwen35-9b-lora-qwen35-9b-continued
+        default: gemma-4-e4b
+      scenario:
+        description: SCENARIO paths, space-separated, relative to benchmark/; empty runs the corpus, or the records' scenarios with continue_from
+        default: ""
+      tag:
+        description: TAG selectors, space-separated, e.g. difficulty=hard area=networking
+        default: ""
+      agent:
+        description: AGENT (all, baseline, prompt, skill, rag, harness; comma-separated)
+        default: all
+      repeat:
+        description: REPEAT per scenario and agent
+        type: number
+        default: 1
+      config:
+        description: CONFIG overlay, relative to the repository root
+        default: ""
+      gpu:
+        description: Modal GPU type of the chat server; prices on modal.com/pricing
+        type: choice
+        options:
+          - A10
+          - L4
+          - T4
+          - L40S
+          - A100-40GB
+          - A100-80GB
+          - RTX-PRO-6000
+          - H100
+          - H200
+          - B200
+          - B300
+      slots:
+        description: Agent slots per model on the server (llama.cpp --parallel), shared by the shards
+        type: number
+        default: 8
+      shards:
+        description: Parallel benchmark jobs, each with its kind clusters
+        type: number
+        default: 4
+      benchmark_parallel:
+        description: BENCHMARK_PARALLEL per shard, the benchmarks in flight (setup and grading run beside the agent stage)
+        type: number
+        default: 2
+      agent_parallel:
+        description: Cap on agents per shard; empty means benchmark_parallel
+        type: number
+      continue_from:
+        description: CONTINUE_FROM recorded attempts to continue, space- or comma-separated, relative to the repository root; empty runs the scenarios normally
+        default: ""
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  inference-up:
+    name: Start Modal inference
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      llama_base_url: ${{ steps.up.outputs.LLAMA_BASE_URL }}
+      embedding_base_url: ${{ steps.up.outputs.EMBEDDING_BASE_URL }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          working-directory: inference
+          enable-cache: true
+          cache-dependency-glob: inference/uv.lock
+
+      # Writes the step outputs, the run summary and server-modal.json.
+      - name: Start model
+        id: up
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          HF_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
+          GPU: ${{ inputs.gpu }}
+          PROFILE: ${{ inputs.model }}
+          SLOTS: ${{ inputs.slots }}
+        run: |
+          uv run --project inference --locked python -m inference.modal up --gpu "$GPU" --profiles "$PROFILE" --slots "$SLOTS" \
+            --app "benchmark-run-$GITHUB_RUN_ID" --server-json server-modal.json
+
+      - name: Upload server provenance
+        if: always() && hashFiles('server-modal.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: inference-server
+          path: server-modal.json
+          retention-days: 7
+
+  benchmark:
+    name: Benchmark
+    needs: inference-up
+    uses: ./.github/workflows/benchmark-shards.yaml
+    with:
+      model: ${{ inputs.model }}
+      scenario: ${{ inputs.scenario }}
+      tag: ${{ inputs.tag }}
+      agent: ${{ inputs.agent }}
+      repeat: ${{ inputs.repeat }}
+      config: ${{ inputs.config }}
+      benchmark_parallel: ${{ inputs.benchmark_parallel }}
+      agent_parallel: ${{ inputs.agent_parallel || 0 }}
+      shards: ${{ inputs.shards }}
+      continue_from: ${{ inputs.continue_from }}
+      slots: ${{ inputs.slots }}
+      llama_base_url: ${{ needs.inference-up.outputs.llama_base_url }}
+      embedding_base_url: ${{ needs.inference-up.outputs.embedding_base_url }}
+      provider: modal
+    secrets:
+      llama_api_key: ${{ secrets.LLAMA_API_KEY }}
+
+  # The app is billed while its containers run, so this job runs after
+  # failures and cancellations too.
+  inference-down:
+    name: Stop Modal inference
+    needs: [inference-up, benchmark]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          working-directory: inference
+          enable-cache: true
+          cache-dependency-glob: inference/uv.lock
+
+      - name: Stop app
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: uv run --project inference --locked python -m inference.modal down --app "benchmark-run-$GITHUB_RUN_ID"
