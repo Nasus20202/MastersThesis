@@ -17,12 +17,18 @@ var checkNow = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 // resource; a missing resource fails like a refused query.
 type clusterShell struct {
 	lists    map[string]string
+	missing  []string
 	commands []string
 }
 
 func (s *clusterShell) Exec(_ context.Context, spec command.Spec) (command.Result, error) {
 	line := strings.Join(spec.Args, " ")
 	s.commands = append(s.commands, line)
+	for _, object := range s.missing {
+		if strings.Contains(line, "kubectl get "+object+" ") {
+			return command.Result{ExitCode: 1, Stderr: `Error from server (NotFound): pods "x" not found`}, nil
+		}
+	}
 	for resource, output := range s.lists {
 		if strings.Contains(line, "kubectl get "+resource+" ") {
 			return command.Result{Stdout: output}, nil
@@ -74,8 +80,9 @@ func TestCheckListsUnreadyStateAsFacts(t *testing.T) {
 		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"app-2"},"reason":"FailedScheduling","message":"0/1 nodes   are available","lastTimestamp":"2026-12-04T11:58:00Z"},
 		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"app-2"},"reason":"FailedScheduling","message":"repeat","lastTimestamp":"2026-12-04T11:59:00Z"},
 		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"gone"},"reason":"BackOff","message":"old","lastTimestamp":"2026-12-04T11:40:00Z"},
+		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"app-old"},"reason":"Failed","message":"replaced","lastTimestamp":"2026-12-04T11:59:00Z"},
 		{"metadata":{"namespace":"kube-system"},"involvedObject":{"kind":"Pod","name":"x"},"reason":"BackOff","message":"system","lastTimestamp":"2026-12-04T11:59:00Z"}]}`
-	check, recorder := newCheck(&clusterShell{lists: lists})
+	check, recorder := newCheck(&clusterShell{lists: lists, missing: []string{"Pod app-old"}})
 
 	text := check.run(context.Background())
 

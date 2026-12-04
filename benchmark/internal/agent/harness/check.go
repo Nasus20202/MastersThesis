@@ -288,8 +288,10 @@ type eventList struct {
 
 const eventMessageBytes = 160
 
-// warningEvents lists Warning events of the last 5 minutes, one per object
-// and reason.
+// warningEvents lists Warning events of the last 5 minutes whose object still
+// exists, one per object and reason. Events outlive their objects, so without
+// the existence check the Pods of a replaced ReplicaSet are reported after the
+// fix is done.
 func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string {
 	output, ok := c.kubectl(ctx, "get", "events", "--all-namespaces", "--field-selector", "type=Warning", "-o", "json")
 	if !ok {
@@ -300,6 +302,7 @@ func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string
 		return nil
 	}
 	seen := map[string]bool{}
+	exists := map[string]bool{}
 	var observations []string
 	for _, event := range events.Items {
 		if slices.Contains(systemNamespaces, event.Metadata.Namespace) {
@@ -322,6 +325,13 @@ func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string
 			continue
 		}
 		seen[key] = true
+		object := event.Metadata.Namespace + "/" + event.InvolvedObject.Kind + "/" + event.InvolvedObject.Name
+		if _, checked := exists[object]; !checked {
+			exists[object] = c.exists(ctx, event.InvolvedObject.Kind, event.InvolvedObject.Name, event.Metadata.Namespace)
+		}
+		if !exists[object] {
+			continue
+		}
 		message := strings.Join(strings.Fields(event.Message), " ")
 		if len(message) > eventMessageBytes {
 			message = strings.ToValidUTF8(message[:eventMessageBytes], "") + "…"
@@ -330,4 +340,14 @@ func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string
 			event.InvolvedObject.Kind, event.Metadata.Namespace, event.InvolvedObject.Name, event.Reason, message))
 	}
 	return observations
+}
+
+// exists reports whether an object can still be read. Only a NotFound answer
+// counts as gone: an object the check cannot read is kept.
+func (c *finishCheck) exists(ctx context.Context, kind, name, namespace string) bool {
+	result, err := c.shell.Exec(ctx, command.Spec{Program: "bash", Args: []string{"-lc", "kubectl get " + kind + " " + name + " -n " + namespace + " -o name"}})
+	if err != nil || result.ExitCode == 0 {
+		return true
+	}
+	return !strings.Contains(result.Stderr, "NotFound")
 }
