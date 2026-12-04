@@ -13,10 +13,9 @@ import (
 // the models that ran the scenario in both, with a 95% bootstrap interval over
 // scenarios.
 type ModelMean struct {
-	Models         []string `json:"models"`
-	Macro          float64  `json:"macro"`
-	ReferenceMacro *float64 `json:"reference_macro,omitempty"`
-	// ReferenceMacros holds each model's reference macro score.
+	Models          []string           `json:"models"`
+	Macro           float64            `json:"macro"`
+	ReferenceMacro  *float64           `json:"reference_macro,omitempty"`
 	ReferenceMacros map[string]float64 `json:"reference_macros,omitempty"`
 	Difference      *Difference        `json:"macro_difference,omitempty"`
 }
@@ -40,7 +39,6 @@ func ByModel(attempts []RunAttempt) ([]string, map[string][]RunAttempt) {
 	return models, groups
 }
 
-// NotRun counts the attempts ByModel leaves out.
 func NotRun(attempts []RunAttempt) int {
 	count := 0
 	for _, attempt := range attempts {
@@ -100,7 +98,6 @@ func MeanOverModels(attempts, reference []RunAttempt) ModelMean {
 	return result
 }
 
-// WriteModelMean stores model_mean.json next to the per-model summaries.
 func WriteModelMean(dir string, mean ModelMean) error {
 	return jsonfile.Write(filepath.Join(dir, "model_mean.json"), mean)
 }

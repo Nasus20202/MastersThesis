@@ -21,8 +21,7 @@ import (
 //go:embed prompt.md
 var defaultSystemPrompt string
 
-// Search is the configured retrieval over one opened index. It is read-only
-// and shared by concurrent attempts.
+// Search is read-only and shared by concurrent attempts.
 type Search struct {
 	Index    *retrieval.Index
 	Embedder inference.Embedder

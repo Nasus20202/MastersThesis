@@ -1,5 +1,4 @@
-// Package config defines and loads the benchmark CLI's YAML configuration:
-// logging, agent, container and retrieval settings.
+// Package config loads the benchmark CLI's YAML configuration.
 package config
 
 import (
@@ -114,8 +113,7 @@ type SkillAgentConfig struct {
 	SkillsDir        string `yaml:"skills_dir,omitempty"`
 }
 
-// Load reads benchmark-specific YAML configuration files in order. Later
-// files override earlier files.
+// Load reads config files in order; later files override earlier ones.
 func Load(paths ...string) (Config, error) {
 	values := make(map[string]any)
 	for _, path := range paths {
@@ -171,8 +169,8 @@ func merge(destination, source map[string]any) {
 	}
 }
 
-// pathFields are the settings holding file system paths. A relative path is
-// resolved against the directory of the config file that sets it.
+// pathFields hold paths, resolved against the directory of the file that sets
+// them.
 var pathFields = [][]string{
 	{"agents", "prompt", "system_prompt_file"},
 	{"agents", "skill", "system_prompt_file"},

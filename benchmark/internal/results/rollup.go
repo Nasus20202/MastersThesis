@@ -12,7 +12,6 @@ type Rollup struct {
 	MeanScore        float64
 }
 
-// AgentRollup aggregates one condition across all runs.
 type AgentRollup struct {
 	Agent string
 	Runs  int
@@ -20,7 +19,6 @@ type AgentRollup struct {
 	Scenarios map[string]Rollup
 }
 
-// TaskRollup aggregates one scenario across all runs and conditions.
 type TaskRollup struct {
 	ScenarioID string
 	Runs       int
@@ -70,8 +68,7 @@ func (a *rollupAccumulator) rollup() Rollup {
 	return result
 }
 
-// RollupAgents aggregates each condition across runs, counting only scenarios
-// for which include returns true. A nil include keeps all.
+// RollupAgents counts only scenarios include accepts; nil includes all.
 func RollupAgents(runs []RunRef, include func(string) bool) []AgentRollup {
 	accumulators, runCounts := rollupRuns(runs, include, func(agent, scenarioID string) (string, string) {
 		return agent, scenarioID
@@ -84,8 +81,7 @@ func RollupAgents(runs []RunRef, include func(string) bool) []AgentRollup {
 	return rollups
 }
 
-// RollupTasks aggregates each scenario across runs, keeping only scenarios for
-// which include returns true. A nil include keeps all.
+// RollupTasks keeps only scenarios include accepts; nil includes all.
 func RollupTasks(runs []RunRef, include func(string) bool) []TaskRollup {
 	accumulators, runCounts := rollupRuns(runs, include, func(agent, scenarioID string) (string, string) {
 		return scenarioID, agent
@@ -98,9 +94,6 @@ func RollupTasks(runs []RunRef, include func(string) bool) []TaskRollup {
 	return rollups
 }
 
-// rollupRuns sums the included scenario summaries of every run by the group
-// and child that key returns for a condition and scenario. It also counts the
-// runs contributing to each group.
 func rollupRuns(runs []RunRef, include func(string) bool, key func(agent, scenarioID string) (string, string)) (map[string]*rollupAccumulator, map[string]int) {
 	accumulators := make(map[string]*rollupAccumulator)
 	runCounts := make(map[string]int)

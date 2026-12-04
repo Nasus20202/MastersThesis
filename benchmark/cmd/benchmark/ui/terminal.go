@@ -1,5 +1,4 @@
-// Package ui renders the benchmark CLI's interactive terminal output and
-// progress bar.
+// Package ui renders the benchmark CLI's terminal output.
 package ui
 
 import (

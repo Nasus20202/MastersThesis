@@ -16,20 +16,16 @@ import (
 
 const resultsDir = "results"
 
-// runOptions are the settings shared by benchmark and validation runs.
 type runOptions struct {
 	parallel int
 	repeat   int
 	tags     scenario.TagFilter
 	config   benchmarkconfig.Config
 	terminal *ui.Terminal
-	// continueFroms are the recorded attempts of a continuation run, by
-	// scenario. Every task continues its own scenario's attempt.
+	// continueFroms are the recorded attempts to continue, by scenario.
 	continueFroms map[string]*common.Prefix
 }
 
-// startRun stamps the run identity and repository provenance onto metadata and
-// creates its result store.
 func startRun(ctx context.Context, metadata results.RunMetadata) (*results.Store, error) {
 	startedAt := time.Now().UTC()
 	metadata.RunID = results.NewRunID(startedAt)
@@ -38,9 +34,7 @@ func startRun(ctx context.Context, metadata results.RunMetadata) (*results.Store
 	return results.New(resultsDir, metadata)
 }
 
-// execute runs tasks behind a progress bar, passes each outcome to record and
-// finalizes the store. record reports whether the attempt succeeded and any
-// error persisting it.
+// execute runs tasks, passes each outcome to record and finalizes the store.
 func (o runOptions) execute(ctx context.Context, store *results.Store, tasks []executor.Task, record func(executor.Outcome) (bool, error)) (err error) {
 	defer func() {
 		err = errors.Join(err, store.Finalize(time.Now().UTC()))

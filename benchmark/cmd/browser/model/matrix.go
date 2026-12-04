@@ -6,7 +6,6 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/results"
 )
 
-// AgentModelMatrix holds each condition's results on each model.
 type AgentModelMatrix struct {
 	Agents []string
 	Models []string
@@ -14,9 +13,8 @@ type AgentModelMatrix struct {
 	Cells map[string]map[string]results.Rollup
 }
 
-// AgentModelMatrix rolls up every visible run's conditions by run model from
-// the run summaries, counting only scenarios matching the tag filter. Runs of
-// an unknown model are left out.
+// AgentModelMatrix rolls up the visible runs by model, counting only scenarios
+// that match the tag filter. Runs of an unknown model are left out.
 func (s *Store) AgentModelMatrix() AgentModelMatrix {
 	type totals struct {
 		attempts, full int
@@ -68,8 +66,7 @@ func (s *Store) AgentModelMatrix() AgentModelMatrix {
 	return matrix
 }
 
-// ModelRollups sums each model's conditions in the agent-by-model matrix into
-// summary-level metrics, without loading attempt files.
+// ModelRollups sums the matrix per model without loading attempt files.
 func (s *Store) ModelRollups() map[string]Metrics {
 	matrix := s.AgentModelMatrix()
 	metrics := make(map[string]Metrics, len(matrix.Models))

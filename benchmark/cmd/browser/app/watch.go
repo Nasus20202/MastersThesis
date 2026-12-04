@@ -11,10 +11,9 @@ import (
 
 const watchDebounce = 200 * time.Millisecond
 
-// WatchMsg tells the model that the results tree changed.
 type WatchMsg struct{}
 
-// Watcher observes a results root recursively and reports coalesced changes.
+// Watcher reports coalesced changes under a results root.
 type Watcher struct {
 	fs     *fsnotify.Watcher
 	send   func(tea.Msg)
@@ -22,8 +21,7 @@ type Watcher struct {
 	closed chan struct{}
 }
 
-// Watch starts watching root and all subdirectories. New directories are added
-// as they appear so nested attempt artifacts are observed too.
+// Watch also watches directories created later.
 func Watch(root string, send func(tea.Msg)) (*Watcher, error) {
 	fs, err := fsnotify.NewWatcher()
 	if err != nil {
@@ -38,7 +36,7 @@ func Watch(root string, send func(tea.Msg)) (*Watcher, error) {
 	return watcher, nil
 }
 
-// Close stops watching. It is safe to call more than once.
+// Close is safe to call more than once.
 func (w *Watcher) Close() error {
 	select {
 	case <-w.done:

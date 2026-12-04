@@ -16,7 +16,6 @@ func (s *Store) SetModelFilter(models []string) {
 
 func (s *Store) ModelFilter() []string { return s.models }
 
-// ModelOptions returns the sorted models of all discovered runs.
 func (s *Store) ModelOptions() []string {
 	var models []string
 	for _, run := range s.runs {
@@ -28,7 +27,6 @@ func (s *Store) ModelOptions() []string {
 	return models
 }
 
-// SetTagFilter sets the active filter and recomputes the filtered views.
 func (s *Store) SetTagFilter(filter scenario.TagFilter) {
 	s.selector = filter
 	s.recompute()
@@ -36,7 +34,6 @@ func (s *Store) SetTagFilter(filter scenario.TagFilter) {
 
 func (s *Store) TagFilter() scenario.TagFilter { return s.selector }
 
-// TagOptions returns every catalogue tag key with its sorted, unique values.
 func (s *Store) TagOptions() map[string][]string {
 	values := make(map[string]map[string]bool)
 	for _, definition := range s.catalog {
@@ -58,8 +55,7 @@ func (s *Store) matchesTags(scenarioID string) bool {
 	return s.selector.Matches(s.ScenarioTags(scenarioID))
 }
 
-// filterRuns keeps the runs that have attempts for a matching scenario. A run
-// without a summary cannot be evaluated and stays visible.
+// filterRuns keeps runs with a matching scenario; runs without a summary stay.
 func (s *Store) filterRuns(runs []results.RunRef) []results.RunRef {
 	if s.selector.Empty() {
 		return runs

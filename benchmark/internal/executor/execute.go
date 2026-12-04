@@ -28,9 +28,8 @@ type Outcome struct {
 	Err        error
 }
 
-// Execute runs tasks concurrently and streams each completed outcome on the
-// returned channel. The error channel receives the aggregate execution error
-// after the outcomes channel is closed.
+// Execute streams outcomes as tasks finish; the error channel receives the
+// aggregate error after the outcomes channel closes.
 func Execute(ctx context.Context, tasks []Task, parallelism int) (<-chan Outcome, <-chan error) {
 	outcomes := make(chan Outcome)
 	errorChannel := make(chan error, 1)
@@ -106,7 +105,6 @@ func execute(ctx context.Context, tasks []Task, parallelism int, outcomes chan<-
 	errorChannel <- errors.Join(errs...)
 }
 
-// dispatch hands out task indexes until all are taken or ctx ends.
 func dispatch(ctx context.Context, jobs chan<- int, count int) error {
 	defer close(jobs)
 	for index := range count {

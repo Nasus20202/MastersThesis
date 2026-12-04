@@ -20,8 +20,6 @@ const (
 	providerOpenAI provider = "openai"
 )
 
-// NewChatClient returns the llama-server client unless INFERENCE_PROVIDER is
-// "openai".
 func NewChatClient() (inference.ChatClient, error) {
 	switch selected := provider(strings.TrimSpace(os.Getenv(envProvider))); selected {
 	case "", providerLlama:

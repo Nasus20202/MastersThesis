@@ -30,7 +30,6 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) (tea.Model, tea.Cmd) {
 	current := m.current()
 	inChat := current.Kind == screens.Attempt && current.Focus == screens.FocusSecondary
 	onPreview := screens.IsList(current.Kind) && current.Focus == screens.FocusSecondary
-	// byFocus runs the action for the focused pane.
 	byFocus := func(chat, preview, list func()) {
 		switch {
 		case inChat:
@@ -199,7 +198,6 @@ func (m *Model) backAt(mouse tea.Mouse) bool {
 	return end > start && mouse.X >= start && mouse.X < end
 }
 
-// tabAt maps a click on the tab row to a view mode.
 func (m *Model) tabAt(mouse tea.Mouse) (screens.Mode, bool) {
 	if mouse.Y != headerHeight-2 {
 		return 0, false

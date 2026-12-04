@@ -29,9 +29,8 @@ func Parse(data []byte) (Definition, error) {
 	return yamlfile.Parse[Definition](data, "validation")
 }
 
-// LoadInputs loads validation files from paths or directories. Directories are
-// scanned for validation.yaml or validation.yml files; a discovered file that
-// fails to load is returned as an error. Explicit file paths may use any name.
+// LoadInputs loads validation files, scanning directories for validation.yaml or
+// validation.yml.
 func LoadInputs(inputs []string) ([]Definition, error) {
 	definitions := make([]Definition, 0, len(inputs))
 	err := yamlfile.LoadInputs(inputs, "validation", Discover, Load, func(definition Definition, _ string) error {
@@ -48,8 +47,6 @@ func LoadInputs(inputs []string) ([]Definition, error) {
 	return definitions, nil
 }
 
-// Discover returns the validation definition files under root, sorted by path.
-// A validation definition is a file named validation.yaml or validation.yml.
 func Discover(root string) ([]string, error) {
 	return yamlfile.Discover(root, "validation")
 }

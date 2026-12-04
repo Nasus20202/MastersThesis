@@ -1,5 +1,4 @@
-// Package agent resolves the CLI's agent-name selection into the inference
-// client and agent factories used to run a benchmark.
+// Package agent turns the CLI's agent names into agent factories.
 package agent
 
 import (
@@ -36,11 +35,8 @@ const (
 	Harness  Name = "harness"
 )
 
-// allAgents is the default selection and the expansion of "all": every
-// condition.
 var allAgents = []Name{Baseline, Prompt, Skill, RAG, Harness}
 
-// NeedsSearch reports whether an agent uses the retrieval index.
 func NeedsSearch(name Name) bool { return name == RAG || name == Harness }
 
 // Select parses repeated or comma-separated agent names; none selects all.
@@ -70,8 +66,7 @@ func Select(values ...string) ([]Name, error) {
 	return selected, nil
 }
 
-// NewFactory builds the factory for one agent. search is required only for
-// the agents that use retrieval; see NeedsSearch and OpenSearch.
+// NewFactory builds one agent's factory; search is needed only if NeedsSearch.
 func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragagent.Search) (rootagent.Factory, error) {
 	loopConfig, err := configuredLoopConfig(benchmarkConfig.Agents.Loop)
 	if err != nil {
@@ -189,8 +184,7 @@ func configuredLoopConfig(values benchmarkconfig.LoopConfig) (common.Config, err
 	return result, nil
 }
 
-// harnessMechanisms switches the configured mechanisms on with their limits.
-// A switched-on mechanism needs every one of its limits.
+// harnessMechanisms requires every limit of a switched-on mechanism.
 func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.Mechanisms, error) {
 	on, limits := values.Mechanisms, values.Limits
 	mechanisms := harnessagent.Mechanisms{
@@ -226,8 +220,7 @@ func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.
 	return mechanisms, nil
 }
 
-// readSystemPrompt reads a configured system prompt file. An empty path returns
-// an empty prompt, which selects the condition's embedded default.
+// readSystemPrompt returns "" for an empty path, which selects the embedded prompt.
 func readSystemPrompt(path string) (string, error) {
 	path = strings.TrimSpace(path)
 	if path == "" {

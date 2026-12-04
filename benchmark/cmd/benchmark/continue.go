@@ -12,9 +12,8 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// loadPrefixes reads every recorded attempt of a continuation run and keys
-// its conversation by the scenario the attempt recorded. A scenario may
-// appear once, so each task of a run continues its own attempt.
+// loadPrefixes keys each recorded conversation by its scenario; a scenario may
+// appear once.
 func loadPrefixes(paths []string) (map[string]*common.Prefix, error) {
 	prefixes := make(map[string]*common.Prefix, len(paths))
 	root, _ := repositoryRoot()
@@ -31,7 +30,6 @@ func loadPrefixes(paths []string) (map[string]*common.Prefix, error) {
 	return prefixes, nil
 }
 
-// repositoryRoot is the checked-out repository the run belongs to.
 func repositoryRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -63,9 +61,8 @@ func scenariosRoot() (string, error) {
 	return dir, nil
 }
 
-// recordedSource is the path an attempt stores: relative to the repository when
-// the record lies inside it, so the evidence does not depend on the machine
-// that produced it.
+// recordedSource is relative to the repository when possible, so the record
+// does not depend on the machine.
 func recordedSource(root, path string) string {
 	abs, err := filepath.Abs(path)
 	if err != nil {
@@ -78,10 +75,8 @@ func recordedSource(root, path string) string {
 	return filepath.ToSlash(rel)
 }
 
-// loadPrefix reads a recorded attempt (with root as the repository it is
-// stored in) and returns the conversation up to the
-// point where its model stopped: every message before the final assistant
-// message that made no tool call. It also returns the attempt's scenario id.
+// loadPrefix returns the conversation before the model's final answer (the last
+// assistant message without tool calls) and the attempt's scenario id.
 func loadPrefix(root, path string) (common.Prefix, string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {

@@ -12,7 +12,6 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/orchestration"
 )
 
-// RunRef is a lightweight reference to a run discovered on disk.
 type RunRef struct {
 	RunID    string
 	Metadata RunMetadata
@@ -49,10 +48,8 @@ type Attempt struct {
 	Validation *ValidationAttemptResult
 }
 
-// ListRuns reads every run directory directly under root and returns them
-// newest first. Directories without run metadata are ignored. A missing
-// summary, as in an interrupted run, is rebuilt from the persisted attempts so
-// the run still contributes to cross-run rollups.
+// ListRuns returns runs newest first. A missing summary, as in an interrupted
+// run, is rebuilt from the attempts.
 func ListRuns(root string) ([]RunRef, error) {
 	entries, err := os.ReadDir(root)
 	if err != nil {
@@ -86,7 +83,6 @@ func ListRuns(root string) ([]RunRef, error) {
 	return runs, nil
 }
 
-// LoadRun reads one run's metadata, summary and attempt index.
 func LoadRun(root, runID string) (RunSnapshot, error) {
 	runDir := filepath.Join(root, runID)
 	metadata, err := readRunMetadata(runDir)
@@ -135,8 +131,6 @@ func LoadAttempt(ref AttemptRef, runType RunType) (Attempt, error) {
 	return attempt, nil
 }
 
-// key identifies the attempt within its run: benchmark attempts by condition,
-// validation attempts by case.
 func (a Attempt) key() string {
 	if a.Validation != nil {
 		return attemptKey(a.Validation.ScenarioID, a.Validation.CaseID, a.Validation.Attempt)
@@ -157,7 +151,6 @@ func (a Attempt) runID() string {
 	return ""
 }
 
-// Grading returns the grading outcome of whichever artifact is set.
 func (a Attempt) Grading() orchestration.GradingResult {
 	if a.Validation != nil {
 		return a.Validation.Grading
@@ -168,7 +161,6 @@ func (a Attempt) Grading() orchestration.GradingResult {
 	return orchestration.GradingResult{}
 }
 
-// Failure returns the lifecycle failure evidence of whichever artifact is set.
 func (a Attempt) Failure() *orchestration.FailureEvidence {
 	if a.Validation != nil {
 		return a.Validation.Failure
@@ -179,7 +171,6 @@ func (a Attempt) Failure() *orchestration.FailureEvidence {
 	return nil
 }
 
-// ErrorMessage returns the recorded execution error of whichever artifact is set.
 func (a Attempt) ErrorMessage() string {
 	if a.Validation != nil {
 		return a.Validation.Error
@@ -198,8 +189,6 @@ func readRunMetadata(runDir string) (RunMetadata, error) {
 	return metadata, nil
 }
 
-// runSummary reads the run's summary or, when it is missing as in an
-// interrupted run, rebuilds it from the persisted attempts.
 func runSummary(runDir string, metadata RunMetadata) (*RunSummary, error) {
 	var summary RunSummary
 	err := readJSON(filepath.Join(runDir, "results.json"), &summary)

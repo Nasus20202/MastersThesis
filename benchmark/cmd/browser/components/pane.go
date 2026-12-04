@@ -9,7 +9,6 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/browser/ui"
 )
 
-// Section renders an accent-barred heading with a rule to the edge.
 func Section(width int, title string) string {
 	prefix := ui.AccentStyle.Render("▌") + " " + ui.Section.Render(title) + " "
 	remaining := width - lipgloss.Width(prefix)
@@ -44,8 +43,6 @@ func MetricCard(label, value string, valueStyle lipgloss.Style) string {
 	return ui.Card.Render(ui.FaintStyle.Render(label) + "\n" + valueStyle.Bold(true).Render(value))
 }
 
-// CardRow lays metric cards out horizontally, wrapping onto further rows so
-// the strip fits within width.
 func CardRow(cards []string, width int) string {
 	if len(cards) == 0 {
 		return ""

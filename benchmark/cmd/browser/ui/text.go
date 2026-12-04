@@ -8,8 +8,7 @@ import (
 	"charm.land/lipgloss/v2"
 )
 
-// PadRight pads value with spaces to width columns. ANSI sequences are
-// measured, not counted.
+// PadRight pads to width columns; ANSI sequences take no width.
 func PadRight(value string, width int) string {
 	if padding := width - lipgloss.Width(value); padding > 0 {
 		return value + strings.Repeat(" ", padding)
@@ -17,7 +16,6 @@ func PadRight(value string, width int) string {
 	return value
 }
 
-// Truncate shortens value to width columns with an ellipsis, measuring ANSI.
 func Truncate(value string, width int) string {
 	if width <= 0 {
 		return ""
@@ -38,7 +36,6 @@ func Truncate(value string, width int) string {
 	return builder.String() + "…"
 }
 
-// TruncatePlain is like Truncate but for plain (unstyled) runes.
 func TruncatePlain(value string, width int) string {
 	runes := []rune(value)
 	if len(runes) <= width {
@@ -57,7 +54,6 @@ func LineCount(value string) int {
 	return strings.Count(value, "\n") + 1
 }
 
-// FitHeight truncates or pads content to exactly height lines.
 func FitHeight(content string, height int) string {
 	lines := strings.Split(content, "\n")
 	if len(lines) > height {
@@ -69,7 +65,6 @@ func FitHeight(content string, height int) string {
 	return strings.Join(lines, "\n")
 }
 
-// Window returns lines[offset:offset+height], clamping the offset.
 func Window(lines []string, offset, height int) string {
 	if len(lines) == 0 {
 		return ""
@@ -93,8 +88,6 @@ func JoinSides(left, right string, width int) string {
 	return left + strings.Repeat(" ", gap) + right
 }
 
-// WrapPreview wraps text to width and clamps it to maxLines with a remainder
-// marker.
 func WrapPreview(text string, width, maxLines int) []string {
 	wrapped := strings.Split(lipgloss.Wrap(strings.TrimSpace(text), max(10, width), ""), "\n")
 	if len(wrapped) > maxLines {
@@ -104,12 +97,10 @@ func WrapPreview(text string, width, maxLines int) []string {
 	return wrapped
 }
 
-// Rate formats a 0..1 value as a whole percentage.
 func Rate(value float64) string {
 	return fmt.Sprintf("%.0f%%", value*100)
 }
 
-// Count formats an integer with thousands separators.
 func Count(value int) string {
 	sign := ""
 	if value < 0 {
@@ -127,7 +118,6 @@ func Count(value int) string {
 	return sign + builder.String()
 }
 
-// Seconds formats a duration in seconds, or a dash when unset.
 func Seconds(seconds float64) string {
 	if seconds <= 0 {
 		return "–"
@@ -135,7 +125,6 @@ func Seconds(seconds float64) string {
 	return time.Duration(seconds * float64(time.Second)).Round(time.Second).String()
 }
 
-// Time formats a run timestamp, or a dash when zero.
 func Time(value time.Time) string {
 	if value.IsZero() {
 		return "–"

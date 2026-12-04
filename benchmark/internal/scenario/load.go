@@ -22,9 +22,8 @@ func Load(path string) (Definition, error) {
 	return definition, nil
 }
 
-// LoadInputs loads scenario files from paths or directories. Directories are
-// scanned for scenario.yaml or scenario.yml files; a discovered file that fails
-// to load is returned as an error. Explicit file paths may use any name.
+// LoadInputs loads scenario files, scanning directories for scenario.yaml or
+// scenario.yml.
 func LoadInputs(inputs []string) ([]Definition, error) {
 	definitions := make([]Definition, 0, len(inputs))
 	seenIDs := make(map[string]string)
@@ -41,9 +40,7 @@ func LoadInputs(inputs []string) ([]Definition, error) {
 	return definitions, nil
 }
 
-// Discover returns the scenario definition files under root, sorted by path. A
-// scenario definition is a file named scenario.yaml or scenario.yml; other YAML
-// files in a scenario directory, such as manifests, are ignored.
+// Discover returns the scenario.yaml and scenario.yml files under root, sorted.
 func Discover(root string) ([]string, error) {
 	return yamlfile.Discover(root, "scenario")
 }

@@ -35,8 +35,6 @@ func (v *View) totalsLines(width int) []string {
 	return lines
 }
 
-// buildTotals lays out the all-runs summary: no grouping, just the summed
-// counts, tokens and time with their means and distributions.
 func (v *View) buildTotals(width int) []string {
 	metrics := model.TotalMetrics(v.store)
 	contentWidth := max(20, width-2)

@@ -5,8 +5,6 @@ import (
 	"log/slog"
 )
 
-// Metadata identifies the inference implementation and the model execution
-// configuration used for an attempt.
 type Metadata struct {
 	Provider        string            `json:"provider,omitempty"`
 	Model           string            `json:"model,omitempty"`

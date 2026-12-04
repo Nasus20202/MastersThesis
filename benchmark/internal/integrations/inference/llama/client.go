@@ -40,7 +40,6 @@ type Client struct {
 	metadata   inference.Metadata
 }
 
-// NewClient validates cfg and returns a client for the configured server.
 func NewClient(cfg Config) (*Client, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		return nil, errors.New("llama server base URL is required")
@@ -95,7 +94,6 @@ func (c *Client) Metadata() inference.Metadata {
 	return metadata
 }
 
-// Chat sends a non-streaming chat completion request to llama-server.
 func (c *Client) Chat(ctx context.Context, request ChatRequest) (ChatResponse, error) {
 	if len(request.Messages) == 0 {
 		return ChatResponse{}, errors.New("at least one chat message is required")

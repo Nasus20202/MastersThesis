@@ -8,9 +8,7 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/browser/ui"
 )
 
-// Model is a scrollable pane on the Bubbles viewport. It adds the one-column
-// scrollbar the Bubbles component lacks, and lets the owning screen drive
-// scrolling so wheel and keyboard routing stay consistent.
+// Model is a scrollable pane with the scrollbar the Bubbles viewport lacks.
 type Model struct {
 	width  int
 	height int
@@ -32,17 +30,14 @@ func (m *Model) SetSize(width, height int) {
 	m.inner.SetHeight(m.height)
 }
 
-// SetLines replaces the content, keeping the offset in range.
 func (m *Model) SetLines(lines []string) {
 	m.inner.SetContentLines(lines)
 }
 
-// SetOffset scrolls to an absolute line, clamped.
 func (m *Model) SetOffset(offset int) {
 	m.inner.SetYOffset(offset)
 }
 
-// View renders the visible slice with a scrollbar column.
 func (m *Model) View() string {
 	if m.height <= 0 {
 		return ""
@@ -50,8 +45,8 @@ func (m *Model) View() string {
 	return Frame(m.inner.View(), max(1, m.width-1), m.height, m.inner.TotalLineCount(), m.inner.YOffset(), m.height)
 }
 
-// Frame pads content to height and appends a one-column scrollbar driven by an
-// already-windowed pane (such as a table that scrolls itself).
+// Frame pads content to height and adds a scrollbar for a pane that scrolls
+// itself, such as a table.
 func Frame(content string, contentWidth, height, total, offset, visible int) string {
 	cells := scrollbarCells(height, total, offset, visible)
 	lines := strings.Split(content, "\n")

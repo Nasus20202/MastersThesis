@@ -33,7 +33,6 @@ func overflowStyle(overflow bool) lipgloss.Style {
 	return ui.Section
 }
 
-// runLabel is a short, sortable label for a run in comparison lists.
 func runLabel(run results.RunRef) string {
 	label := run.RunID
 	if !run.Metadata.StartedAt.IsZero() {

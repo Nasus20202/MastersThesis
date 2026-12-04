@@ -7,8 +7,6 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Adapter exposes a llama.Client through the provider-neutral inference
-// client interface consumed by agents.
 type Adapter struct {
 	client *Client
 }

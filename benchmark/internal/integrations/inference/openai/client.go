@@ -42,7 +42,6 @@ type Config struct {
 	RetryBaseDelay time.Duration
 }
 
-// Client implements inference.Client and inference.MetadataProvider.
 type Client struct {
 	baseURL    *url.URL
 	model      string
@@ -53,7 +52,6 @@ type Client struct {
 	retryDelay time.Duration
 }
 
-// NewClient validates cfg and returns a client for the configured API.
 func NewClient(cfg Config) (*Client, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		return nil, errors.New("openai base URL is required")
@@ -99,7 +97,6 @@ func (c *Client) Metadata() inference.Metadata {
 	return metadata
 }
 
-// Chat sends a non-streaming chat completion request.
 func (c *Client) Chat(ctx context.Context, messages []inference.Message, tools []inference.Tool, options inference.Options) (inference.Result, error) {
 	if len(messages) == 0 {
 		return inference.Result{}, errors.New("at least one chat message is required")

@@ -91,7 +91,6 @@ func newAdapter(baseURL string, metadata inference.Metadata) (llama.Adapter, err
 	return llama.NewAdapter(client)
 }
 
-// artifact formats repository@revision/file, omitting unset parts.
 func artifact(repositoryEnv, revisionEnv, fileEnv string) string {
 	result := env(repositoryEnv)
 	if revision := env(revisionEnv); revision != "" {

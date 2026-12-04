@@ -1,7 +1,4 @@
-// Package model is the browser's read model: a cached view of the results
-// tree and the attempt-level numbers the dashboards render, such as outcome
-// mix, speed and turn distributions, termination reasons and criteria pass
-// rates per scenario.
+// Package model is the browser's cached read model of the results tree.
 package model
 
 import (
@@ -9,8 +6,8 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/results"
 )
 
-// Metrics summarizes a set of attempts. MeanScore weighs every attempt
-// equally; Macro, as in analyze, averages per-scenario mean scores.
+// Metrics summarizes attempts. MeanScore weighs attempts equally; Macro averages
+// per-scenario means.
 type Metrics struct {
 	Attempts  int
 	Full      int
@@ -94,18 +91,14 @@ func gather(store *Store, refs []ref) Metrics {
 	return metrics
 }
 
-// RunMetrics gathers the attempts of one run, optionally filtered by agent and task.
 func RunMetrics(store *Store, runID, filterAgent, filterTask string) Metrics {
 	return gather(store, runRefs(store, runID, filterAgent, filterTask))
 }
 
-// RunAgentMetrics gathers one run's attempts grouped by condition, honoring the
-// same agent and task filters as RunMetrics.
 func RunAgentMetrics(store *Store, runID, filterAgent, filterTask string) map[string]Metrics {
 	return metricsByAgent(store, runRefs(store, runID, filterAgent, filterTask))
 }
 
-// AgentMetrics gathers every attempt of one condition across all runs.
 func AgentMetrics(store *Store, agent string) Metrics {
 	var refs []ref
 	for _, run := range store.RunsForAgent(agent) {
@@ -114,12 +107,10 @@ func AgentMetrics(store *Store, agent string) Metrics {
 	return gather(store, refs)
 }
 
-// TaskMetrics gathers every attempt of one scenario across all runs.
 func TaskMetrics(store *Store, task string) Metrics {
 	return gather(store, taskRefs(store, task))
 }
 
-// TotalMetrics gathers every attempt across all runs, without any grouping.
 func TotalMetrics(store *Store) Metrics {
 	var refs []ref
 	for _, run := range store.Runs() {
@@ -128,9 +119,8 @@ func TotalMetrics(store *Store) Metrics {
 	return gather(store, refs)
 }
 
-// ModelMetrics gathers the attempts of the visible runs grouped by the run's
-// model, optionally restricted to one condition and one scenario. Runs of an
-// unknown model are left out.
+// ModelMetrics groups the visible runs' attempts by model; runs of an unknown
+// model are left out.
 func ModelMetrics(store *Store, filterAgent, filterTask string) map[string]Metrics {
 	groups := make(map[string][]ref)
 	for _, run := range store.Runs() {
@@ -148,8 +138,6 @@ func ModelMetrics(store *Store, filterAgent, filterTask string) map[string]Metri
 	return metrics
 }
 
-// TaskAgentMetrics gathers one scenario's attempts across all runs grouped by
-// condition.
 func TaskAgentMetrics(store *Store, task string) map[string]Metrics {
 	return metricsByAgent(store, taskRefs(store, task))
 }

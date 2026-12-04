@@ -1,5 +1,4 @@
-// Package main is the benchmark CLI: it parses flags and configuration, then
-// runs or validates scenario-based agent benchmark attempts.
+// Package main is the benchmark CLI.
 package main
 
 import (
@@ -204,8 +203,7 @@ func scenarioPathsFor(root string, prefixes map[string]*common.Prefix) (stringLi
 	return paths, nil
 }
 
-// listScenarios prints the scenario files a run with the same paths and tag
-// filter would include, so callers can split them into shards.
+// listScenarios prints the scenario files a run would include, for sharding.
 func listScenarios(output io.Writer, inputs []string, tags scenario.TagFilter, allowed map[string]bool) error {
 	definitions, err := scenario.LoadInputs(inputs)
 	if err != nil {
@@ -252,8 +250,6 @@ func (s *stringList) Set(value string) error {
 	return nil
 }
 
-// splitList expands the values of a flag that accepts a repeated or
-// comma-separated list, the way --agent and --tag do.
 func splitList(values stringList) stringList {
 	expanded := make(stringList, 0, len(values))
 	for _, value := range values {
@@ -278,8 +274,7 @@ func newLogger(output io.Writer, settings config.LoggingConfig) (*slog.Logger, e
 	return logging.New(output, logging.Format(settings.Format), level, logColor(output, settings.Color))
 }
 
-// logColor applies the configured color setting, then NO_COLOR, then whether
-// the output is an interactive terminal.
+// logColor applies the color setting, then NO_COLOR, then terminal detection.
 func logColor(output io.Writer, setting string) bool {
 	switch strings.ToLower(strings.TrimSpace(setting)) {
 	case "always", "true", "1":

@@ -28,20 +28,16 @@ type Search struct {
 	Error        string   `json:"error,omitempty"`
 }
 
-// Check is the outcome of one grading criterion.
 type Check struct {
 	ID     string `json:"id"`
 	Passed bool   `json:"passed"`
 }
 
-// RunAttempt flattens one recorded attempt and joins it with its scenario's
-// evaluator-only source pages. Duration is the agent's wall-clock time, or
-// the summed grading time when no agent ran. Predicted and draft counters sum
-// llama.cpp's generation timings over the attempt's responses. FirstChange is the 0-based tool-call index of the first
-// Bash command that changes the cluster, or -1. Changes counts such commands
-// and FailedChanges those that exited non-zero; Edits counts `kubectl edit`,
-// which cannot work without an editor, and RolloutStatus records whether the
-// agent ran `kubectl rollout status`.
+// RunAttempt flattens one attempt and joins its scenario's evaluator-only
+// sources. Duration is the agent's wall-clock time, or the summed grading time
+// when no agent ran. FirstChange is the tool-call index of the first Bash command
+// that changes the cluster, or -1; Edits counts `kubectl edit`, which cannot
+// work without an editor.
 type RunAttempt struct {
 	Run           string   `json:"run"`
 	Condition     string   `json:"condition"`
@@ -82,8 +78,6 @@ func (a RunAttempt) SourceRetrieved() bool {
 	return slices.ContainsFunc(a.Searches, func(search Search) bool { return search.SourceRank > 0 })
 }
 
-// LoadSources reads the evaluator-only source pages of every scenario under
-// root, keyed by scenario ID.
 func LoadSources(root string) (map[string][]string, error) {
 	paths, err := scenario.Discover(root)
 	if err != nil {
@@ -122,7 +116,6 @@ func LoadSubset(path string) (func(string) bool, error) {
 	return func(id string) bool { return ids[id] }, nil
 }
 
-// LoadRunAttempts reads every benchmark attempt of a run.
 func LoadRunAttempts(root, runID string, sources map[string][]string) ([]RunAttempt, error) {
 	run, err := results.LoadRun(root, runID)
 	if err != nil {
@@ -150,8 +143,7 @@ func LoadRunAttempts(root, runID string, sources map[string][]string) ([]RunAtte
 	return attempts, nil
 }
 
-// NewRunAttempt flattens one loaded attempt. Validation attempts carry only
-// grading. Searches are ranked against sources, the scenario's source pages.
+// NewRunAttempt flattens one attempt; searches are ranked against sources.
 func NewRunAttempt(runID string, loaded results.Attempt, sources []string) (RunAttempt, error) {
 	grading := loaded.Grading()
 	attempt := RunAttempt{
@@ -267,7 +259,6 @@ func decodeDetails(details, target any) error {
 	return nil
 }
 
-// newSearch decodes the rag SearchEvidence recorded as tool call details.
 func newSearch(call int, details any, sources []string) (Search, error) {
 	search := Search{Call: call}
 	var evidence struct {
@@ -294,14 +285,12 @@ func newSearch(call int, details any, sources []string) (Search, error) {
 	return search, nil
 }
 
-// changeVerbs are kubectl subcommands that write to the cluster.
 var changeVerbs = map[string]bool{
 	"apply": true, "patch": true, "edit": true, "set": true, "delete": true, "create": true,
 	"replace": true, "scale": true, "label": true, "annotate": true, "taint": true,
 	"cordon": true, "uncordon": true, "drain": true, "expose": true, "autoscale": true,
 }
 
-// flagsWithValue are kubectl global flags whose value is a separate word.
 var flagsWithValue = map[string]bool{"-n": true, "--namespace": true, "--context": true, "--kubeconfig": true}
 
 var commandSeparator = regexp.MustCompile(`\|\||&&|[|;&\n]`)

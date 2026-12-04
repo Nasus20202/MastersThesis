@@ -7,14 +7,11 @@ import (
 	"time"
 )
 
-// NewRunID names a run by its UTC start time with millisecond precision.
 func NewRunID(startedAt time.Time) string {
 	timestamp := startedAt.UTC().Format("2006-01-02-15-04-05.000Z")
 	return "run-" + strings.Replace(timestamp, ".", "-", 1)
 }
 
-// RepositoryProvenance returns the Git revision of the repository containing
-// dir and whether its working tree has uncommitted changes.
 func RepositoryProvenance(ctx context.Context, dir string) (string, bool) {
 	rootOutput, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--show-toplevel").Output()
 	if err != nil {

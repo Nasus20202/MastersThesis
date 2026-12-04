@@ -37,8 +37,6 @@ type Runner struct {
 
 const defaultCleanupTimeout = 30 * time.Second
 
-// sandboxCommandExecutor adapts a sandbox executor to the command executor
-// interface used by the setup phases and grading.
 type sandboxCommandExecutor struct {
 	executor sandboxintegration.Executor
 }
@@ -176,7 +174,6 @@ func (r Runner) agentCondition() string {
 	return "baseline"
 }
 
-// create calls a factory, wrapping its error and rejecting a nil result.
 func create[T any](logger *slog.Logger, label string, factory func() (T, error)) (T, error) {
 	value, err := factory()
 	if err != nil {
@@ -198,8 +195,6 @@ func (r Runner) createCluster(ctx context.Context, cluster clusterintegration.Cl
 	return nil
 }
 
-// startSandbox creates and starts a container, recording a start failure as
-// the run's failure.
 func startSandbox(ctx context.Context, logger *slog.Logger, label string, result *RunResult, factory func() (sandboxintegration.Sandbox, error)) (sandboxintegration.Sandbox, error) {
 	sandbox, err := create(logger, label, factory)
 	if err != nil {
@@ -215,8 +210,6 @@ func startSandbox(ctx context.Context, logger *slog.Logger, label string, result
 	return sandbox, nil
 }
 
-// stopSandbox stops a container when the run ends and joins a failure into
-// the run's error.
 func (r Runner) stopSandbox(sandbox sandboxintegration.Sandbox, label string, logger *slog.Logger, runErr *error, failure **FailureEvidence) {
 	cleanupCtx, cancel := context.WithTimeout(context.Background(), r.cleanupTimeout())
 	defer cancel()

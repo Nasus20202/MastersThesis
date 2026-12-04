@@ -11,5 +11,4 @@ type Cluster interface {
 	InternalKubeconfigPath() string
 }
 
-// Factory creates a cluster with the given name.
 type Factory func(string) (Cluster, error)

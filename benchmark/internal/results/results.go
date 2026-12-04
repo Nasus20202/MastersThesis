@@ -31,15 +31,11 @@ type RunMetadata struct {
 	Sampling *SamplingProvenance `json:"sampling,omitempty"`
 }
 
-// SamplingProvenance is the sampler configuration the inference server applied
-// to the run's model.
 type SamplingProvenance struct {
 	Model string `json:"model"`
 	inference.Sampling
 }
 
-// RetrievalProvenance identifies the RAG condition's search settings and the
-// index it searched.
 type RetrievalProvenance struct {
 	Mode              string `json:"mode"`
 	Chunking          string `json:"chunking"`
@@ -91,9 +87,8 @@ type ConditionSummary struct {
 	Scenarios             map[string]ScenarioSummary `json:"scenarios,omitempty"`
 }
 
-// Throughput aggregates the decoding timings llama.cpp reports per response.
-// Rates are computed from the summed tokens and seconds rather than averaged
-// per response, so long responses weigh more than short ones.
+// Throughput rates come from summed tokens and seconds, so long responses weigh
+// more.
 type Throughput struct {
 	PromptTokens             int     `json:"prompt_tokens"`
 	PromptSeconds            float64 `json:"prompt_seconds"`

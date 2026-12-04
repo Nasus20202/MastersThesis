@@ -1,6 +1,4 @@
-// Package retrievalenv validates the retrieval configuration and opens the
-// retrieval index pinned by retrieval.env, for the retrieval CLI and the RAG
-// condition.
+// Package retrievalenv opens the retrieval index pinned by retrieval.env.
 package retrievalenv
 
 import (
