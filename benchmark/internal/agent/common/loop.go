@@ -144,6 +144,9 @@ func (l *Loop) run(ctx context.Context, task string, initialMessages []inference
 
 	started := time.Now()
 	defer func() { result.DurationSeconds = time.Since(started).Seconds() }()
+	if l.hooks.Start != nil {
+		l.hooks.Start(started)
+	}
 
 	runCtx, cancel := context.WithTimeout(ctx, time.Duration(l.config.TimeoutSeconds*float64(time.Second)))
 	defer cancel()

@@ -3,6 +3,7 @@ package common
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 	"github.com/stretchr/testify/assert"
@@ -104,4 +105,20 @@ func TestRecorderReportsMechanismsThatNeverFired(t *testing.T) {
 	result, err := condition.Run(context.Background(), "Fix it.")
 	require.NoError(t, err)
 	assert.Equal(t, &MechanismEvidence{Counts: map[string]int{"A": 0, "F": 0}, Firings: []Firing{}}, result.Harness)
+}
+
+func TestStartRunsOnceWhenTheAttemptStarts(t *testing.T) {
+	var starts []time.Time
+	before := time.Now()
+	client := &loopClient{results: []inference.Result{stopResult("Done.")}}
+	tool := &turnTool{recorder: NewRecorder()}
+	condition, err := NewHookedCondition("harness", client, []Tool{tool}, Config{MaxTurns: 5, MaxToolCalls: 5}, "System.", Hooks{
+		Start: func(started time.Time) { starts = append(starts, started) },
+	})
+	require.NoError(t, err)
+
+	_, err = condition.Run(context.Background(), "Fix it.")
+	require.NoError(t, err)
+	require.Len(t, starts, 1)
+	assert.False(t, starts[0].Before(before))
 }

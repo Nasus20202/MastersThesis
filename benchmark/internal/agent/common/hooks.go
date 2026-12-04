@@ -4,11 +4,15 @@ import (
 	"context"
 	"maps"
 	"sync"
+	"time"
 )
 
 // Hooks change the loop for the Harness condition (D-048). The zero value
 // leaves the loop exactly as the other conditions run it.
 type Hooks struct {
+	// Start runs once when the attempt starts, after the scenario's setup and
+	// before the first model call.
+	Start func(time.Time)
 	// BeforeStop runs when the model replies without a tool call and a stop
 	// finish reason while turns and tool calls remain. Non-empty text is sent
 	// as a user message and the attempt continues; the message is not a turn,

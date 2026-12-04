@@ -81,7 +81,10 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 		}
 	}
 	if mechanisms.CheckBeforeFinishing {
-		check := &finishCheck{shell: shell, recorder: recorder, limits: mechanisms.Check, start: time.Now(), now: time.Now}
+		check := &finishCheck{shell: shell, recorder: recorder, limits: mechanisms.Check, now: time.Now}
+		// The condition is built before the scenario's setup, so the start of
+		// the attempt is taken when the loop begins.
+		hooks.Start = func(started time.Time) { check.start = started }
 		hooks.BeforeStop = func(ctx context.Context) string {
 			text := check.run(ctx)
 			if text != "" && loop != nil {
