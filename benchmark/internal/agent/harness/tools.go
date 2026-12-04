@@ -14,9 +14,7 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Mechanisms D and E (D-048, D-067) are two read-only tools that the model
-// calls itself: rollout_wait (rollout.go) and inspect (inspect.go). They read
-// the cluster with the agent's own kubectl. This file holds what both use.
+// Helpers of the read-only tools rollout_wait (D) and inspect (E).
 
 const truncatedMarker = "\n[output truncated]"
 
@@ -27,7 +25,7 @@ func decodeArguments(call inference.ToolCall, target any) error {
 	return nil
 }
 
-// objectEvents returns the newest events of one object, newest first.
+// objectEvents returns an object's newest events first.
 func objectEvents(ctx context.Context, shell common.Shell, kind, name, namespace string, limit int) []string {
 	args := []string{"get", "events", "--field-selector", "involvedObject.kind=" + kind + ",involvedObject.name=" + name, "-o", "json"}
 	if namespace == "" {

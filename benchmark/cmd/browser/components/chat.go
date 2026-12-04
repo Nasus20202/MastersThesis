@@ -37,12 +37,8 @@ func Build(messages []inference.Message, firings []common.Firing, cursor int, ex
 	return flatten(render(messages, harnessMarks(messages, firings), expanded, renderer), cursor, width)
 }
 
-// harnessMarks maps a message index to the mechanisms that fired on it. A
-// firing records its turn, the number of the assistant message it belongs
-// to, and the text the model received; it marks the user or tool messages of
-// that turn whose content contains the text: the check before finishing's
-// message, a tool result the guard refused or the loop notice extended, and
-// the results of the Harness's own tools.
+// harnessMarks maps a message index to the mechanisms that fired on it: the
+// user or tool messages of the firing's turn that contain its text.
 func harnessMarks(messages []inference.Message, firings []common.Firing) map[int][]string {
 	marks := map[int][]string{}
 	turn := 0

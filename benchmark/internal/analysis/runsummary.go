@@ -65,8 +65,7 @@ type Usage struct {
 	RolloutStatus  int     `json:"rollout_status_attempts"`
 	Unconfirmed    int     `json:"unconfirmed_attempts"`
 	TurnLimits     int     `json:"turn_limit_attempts"`
-	// Mechanisms holds, per Harness mechanism, its firings and the attempts
-	// in which it fired at least once.
+	// Mechanisms holds each mechanism's firings and the attempts it fired in.
 	Mechanisms map[string]MechanismUsage `json:"mechanisms,omitempty"`
 }
 

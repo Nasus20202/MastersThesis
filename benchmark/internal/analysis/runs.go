@@ -76,8 +76,7 @@ type RunAttempt struct {
 	RolloutStatus bool     `json:"rollout_status"`
 	Sources       []string `json:"sources"`
 	Searches      []Search `json:"searches,omitempty"`
-	// Mechanisms counts the Harness mechanisms' firings (#34); empty for
-	// other conditions.
+	// Mechanisms counts the Harness mechanisms' firings.
 	Mechanisms map[string]int `json:"mechanisms,omitempty"`
 }
 

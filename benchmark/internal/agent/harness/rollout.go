@@ -18,9 +18,8 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Mechanism D, rollout_wait (D-048, D-067): a tool that waits for a
-// controller's rollout and reports its counts and, when it does not complete,
-// why its Pods are not ready.
+// Mechanism D, rollout_wait (D-048, D-067): waits for a rollout and, when it
+// does not complete, reports why its Pods are not ready.
 const (
 	rolloutMechanism      = "rollout_wait"
 	rolloutDefaultTimeout = 45
@@ -72,8 +71,7 @@ func (t rolloutTool) Execute(ctx context.Context, call inference.ToolCall) commo
 	}
 	timeout = min(timeout, rolloutMaxTimeout)
 
-	// The deadline counts the kubectl calls too, so the tool stays within
-	// the 60 s tool deadline.
+	// The deadline includes the kubectl calls, to stay within the tool deadline.
 	deadline := t.now().Add(time.Duration(timeout) * time.Second)
 	var state rolloutState
 	for {
@@ -106,8 +104,6 @@ type rolloutState struct {
 	selector                           map[string]string
 }
 
-// newRolloutState reads the counts of one controller; kind is one of
-// rolloutKinds.
 func newRolloutState(kind string, output []byte) (rolloutState, error) {
 	var state rolloutState
 	switch kind {
@@ -171,8 +167,6 @@ func (s rolloutState) format(arguments rolloutArguments, timeout int) string {
 		arguments.Kind, arguments.Namespace, arguments.Name, verdict, s.desired, s.updated, s.ready, s.available)
 }
 
-// unreadyPods lists the state and last event of each selected Pod that is
-// not ready.
 func (t rolloutTool) unreadyPods(ctx context.Context, namespace string, selector map[string]string) string {
 	if len(selector) == 0 {
 		return ""
@@ -215,7 +209,6 @@ func podReady(status corev1.PodStatus) bool {
 	return false
 }
 
-// podState is the phase and, for each container that is not running, why.
 func podState(status corev1.PodStatus) string {
 	parts := []string{string(status.Phase)}
 	for _, container := range status.ContainerStatuses {

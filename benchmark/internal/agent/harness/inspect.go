@@ -16,8 +16,8 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Mechanism E, inspect (D-048, D-067): a tool that summarises one object of
-// any kind with its owners, events and, for a Pod, its node.
+// Mechanism E, inspect (D-048, D-067): summarises one object of any kind with
+// its owners, events and, for a Pod, its node.
 const (
 	inspectMechanism = "inspect"
 	inspectMaxBytes  = 8192
@@ -42,8 +42,7 @@ func (inspectTool) Definition() inference.Tool {
 	}
 }
 
-// inspectedObject is an object of any kind: the common metadata is typed,
-// spec and status stay raw and are read per kind.
+// inspectedObject keeps spec and status raw; they are read per kind.
 type inspectedObject struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata"`
@@ -51,8 +50,6 @@ type inspectedObject struct {
 	Status            json.RawMessage `json:"status"`
 }
 
-// conditions are the status conditions of any kind; their common fields are
-// those of metav1.Condition.
 type conditions struct {
 	Conditions []metav1.Condition `json:"conditions"`
 }
@@ -151,12 +148,8 @@ func writeEvents(ctx context.Context, out *strings.Builder, shell common.Shell, 
 	}
 }
 
-// statusCounts are the status fields, across kinds, that summarise an object
-// besides its phase.
 var statusCounts = []string{"replicas", "updatedReplicas", "readyReplicas", "availableReplicas", "desiredNumberScheduled", "numberReady", "numberAvailable", "succeeded", "failed", "active"}
 
-// writeStatus prints the fields of status that summarise an object: phase,
-// replica counts, container states and conditions.
 func writeStatus(out *strings.Builder, item inspectedObject) {
 	var status map[string]json.RawMessage
 	if json.Unmarshal(item.Status, &status) != nil {
