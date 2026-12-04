@@ -195,6 +195,8 @@ func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.
 	on, limits := values.Mechanisms, values.Limits
 	mechanisms := harnessagent.Mechanisms{
 		CheckBeforeFinishing: on.CheckBeforeFinishing,
+		PatchSyntaxCheck:     on.PatchSyntaxCheck,
+		ServerDryRun:         on.ServerDryRun,
 		LoopNotice:           on.LoopNotice,
 		Check: harnessagent.CheckLimits{
 			MaxFirings: limits.CheckMaxFirings,

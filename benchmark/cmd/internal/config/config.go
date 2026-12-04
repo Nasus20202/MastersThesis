@@ -90,6 +90,8 @@ type HarnessAgentConfig struct {
 // is the ablation without mechanisms.
 type HarnessMechanismsConfig struct {
 	CheckBeforeFinishing bool `yaml:"check_before_finishing,omitempty"`
+	PatchSyntaxCheck     bool `yaml:"patch_syntax_check,omitempty"`
+	ServerDryRun         bool `yaml:"server_dry_run,omitempty"`
 	LoopNotice           bool `yaml:"loop_notice,omitempty"`
 }
 
