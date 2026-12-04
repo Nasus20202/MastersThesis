@@ -26,8 +26,9 @@ const (
 	checkEnding      = "Decide whether these belong to your task; continue if they do."
 )
 
-// systemNamespaces are left out of the check: they hold the cluster's own
-// components, not workloads.
+// systemNamespaces hold the cluster's own components. The check reads every
+// namespace, but leaves out their Warning events: the cluster's boot leaves
+// some there in the first minutes of every attempt.
 var systemNamespaces = []string{
 	"kube-system", "kube-public", "kube-node-lease", "local-path-storage",
 	"calico-system", "calico-apiserver", "tigera-operator",
@@ -92,7 +93,7 @@ type object struct {
 
 func (o object) key() string { return o.Metadata.Namespace + "/" + o.Metadata.Name }
 
-// observe lists unready state in non-system namespaces. A query that fails is
+// observe lists unready state in all namespaces. A query that fails is
 // skipped: the check reports what it can read and invents nothing.
 func (c *finishCheck) observe(ctx context.Context) []string {
 	var observations []string
@@ -152,13 +153,7 @@ func (c *finishCheck) list(ctx context.Context, resources string) ([]object, boo
 	if json.Unmarshal(output, &list) != nil {
 		return nil, false
 	}
-	items := list.Items[:0]
-	for _, item := range list.Items {
-		if !slices.Contains(systemNamespaces, item.Metadata.Namespace) {
-			items = append(items, item)
-		}
-	}
-	return items, true
+	return list.Items, true
 }
 
 func controllerObservation(item object) string {

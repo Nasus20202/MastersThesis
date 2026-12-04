@@ -49,6 +49,26 @@ func TestLoopNoticeFiresOnTheThirdIdenticalResultOnce(t *testing.T) {
 	assert.Len(t, recorder.Firings(), 1)
 }
 
+func TestLoopNoticeIgnoresAgesAndTimestamps(t *testing.T) {
+	recorder := common.NewRecorder(loopMechanism)
+	bash, _, echo := newLoopTools(recorder)
+	ctx := context.Background()
+	get := bashCall("kubectl get pods")
+
+	echo.output = "app-1   0/1   CrashLoopBackOff   4 (50s ago)   5m10s\n2026-12-04T11:00:00Z started"
+	bash.Execute(ctx, get)
+	echo.output = "app-1   0/1   CrashLoopBackOff   4 (62s ago)   5m22s\n2026-12-04T11:00:12Z started"
+	bash.Execute(ctx, get)
+	echo.output = "app-1   0/1   CrashLoopBackOff   4 (1m14s ago)   5m34s\n2026-12-04 11:00:24 started"
+	result := bash.Execute(ctx, get)
+
+	assert.Contains(t, result.Content, loopNotice)
+	assert.Contains(t, result.Content, "5m34s", "the model sees the real output")
+	echo.output = "app-1   0/1   CrashLoopBackOff   5 (2s ago)   5m40s\n2026-12-04 11:00:30 started"
+	bash.Execute(ctx, get)
+	assert.Len(t, recorder.Firings(), 1, "the notice fires once per command")
+}
+
 func TestLoopNoticeNeedsTheSameOutput(t *testing.T) {
 	recorder := common.NewRecorder(loopMechanism)
 	bash, _, echo := newLoopTools(recorder)

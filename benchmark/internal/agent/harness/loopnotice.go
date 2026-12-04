@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +15,8 @@ import (
 // Mechanism F, the loop notice (D-048, D-067): when the same read-only bash
 // command returns the same output three times in a row with no write in
 // between, one line is appended to the third result, once per command.
+// Outputs are compared with ages and timestamps masked, so a `kubectl get`
+// whose AGE column is the only change counts as the same result.
 const (
 	loopMechanism = "loop_notice"
 	loopRepeats   = 3
@@ -55,10 +58,18 @@ func (s *loopState) reset() {
 	clear(s.repeats)
 }
 
+// timeValues are the ages and timestamps that change between otherwise equal
+// outputs: kubectl ages such as 45s, 5m10s or 3d4h, RFC 3339 and log
+// timestamps, and the RFC 1123 dates of kubectl describe.
+var timeValues = regexp.MustCompile(`\b\d+(?:\.\d+)?(?:ms|[smhdy])(?:\d+(?:ms|[smhd]))*\b` +
+	`|\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?` +
+	`|[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}`)
+
 // observe records one bash result and returns the notice when it fires.
 func (s *loopState) observe(command, output string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	output = timeValues.ReplaceAllString(output, "<time>")
 	if previous, ok := s.last[command]; ok && previous == output {
 		s.repeats[command]++
 	} else {

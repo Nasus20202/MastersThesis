@@ -88,6 +88,7 @@ func TestCheckListsUnreadyStateAsFacts(t *testing.T) {
 
 	assert.Equal(t, `Before you finish, the cluster shows:
 - Deployment default/app: 3 requested, 3 updated, 2 ready, 2 available
+- Deployment kube-system/coredns: 2 requested, 0 updated, 0 ready, 0 available
 - Pod default/app-2 has been Pending for 600s
 - Pod shop/web-1: container web is in CrashLoopBackOff
 - Pod shop/old-1 has been Terminating for 300s
