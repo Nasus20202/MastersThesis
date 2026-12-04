@@ -80,8 +80,16 @@ type RAGAgentConfig struct {
 }
 
 type HarnessAgentConfig struct {
-	SystemPromptFile string `yaml:"system_prompt_file,omitempty"`
-	SkillsDir        string `yaml:"skills_dir,omitempty"`
+	SystemPromptFile string                  `yaml:"system_prompt_file,omitempty"`
+	SkillsDir        string                  `yaml:"skills_dir,omitempty"`
+	Mechanisms       HarnessMechanismsConfig `yaml:"mechanisms,omitempty"`
+}
+
+// HarnessMechanismsConfig switches each Harness mechanism on (D-048). All off
+// is the ablation without mechanisms.
+type HarnessMechanismsConfig struct {
+	CheckBeforeFinishing bool `yaml:"check_before_finishing,omitempty"`
+	LoopNotice           bool `yaml:"loop_notice,omitempty"`
 }
 
 type SkillAgentConfig struct {

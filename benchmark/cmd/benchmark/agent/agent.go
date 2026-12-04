@@ -116,6 +116,11 @@ func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragag
 		if search == nil {
 			return nil, errors.New("harness agent requires an opened retrieval index")
 		}
+		settings := benchmarkConfig.Agents.Harness.Mechanisms
+		mechanisms := harnessagent.Mechanisms{
+			CheckBeforeFinishing: settings.CheckBeforeFinishing,
+			LoopNotice:           settings.LoopNotice,
+		}
 		systemPrompt, err := readSystemPrompt(benchmarkConfig.Agents.Harness.SystemPromptFile)
 		if err != nil {
 			return nil, err
@@ -125,7 +130,7 @@ func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragag
 			files = os.DirFS(dir)
 		}
 		newAgent = func(client inference.Client, shell sandboxintegration.Executor) (rootagent.Agent, error) {
-			return harnessagent.New(client, shell, loopConfig, systemPrompt, files, search)
+			return harnessagent.New(client, shell, loopConfig, systemPrompt, files, search, mechanisms)
 		}
 	default:
 		return nil, fmt.Errorf("unsupported agent %q", name)
