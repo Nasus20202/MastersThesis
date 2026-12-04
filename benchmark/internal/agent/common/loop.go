@@ -48,6 +48,7 @@ type Loop struct {
 	definitions []inference.Tool
 	config      Config
 	metadata    inference.Metadata
+	hooks       Hooks
 }
 
 func NewLoop(client inference.Client, tools []Tool, config Config) (*Loop, error) {
@@ -152,6 +153,9 @@ func (l *Loop) run(ctx context.Context, task string, initialMessages []inference
 	result.LoopConfig = l.config
 	result.Tools = slices.Clone(l.definitions)
 	result.Messages = cloneMessages(initialMessages)
+	if l.hooks.Recorder != nil {
+		defer func() { result.Harness = l.hooks.Recorder.snapshot() }()
+	}
 	logger := slog.With("component", "agent")
 	for result.Turns < l.config.MaxTurns {
 		if ctxErr := runCtx.Err(); ctxErr != nil {
@@ -169,7 +173,12 @@ func (l *Loop) run(ctx context.Context, task string, initialMessages []inference
 		message := response.Message
 		result.Messages = append(result.Messages, message)
 		if len(message.ToolCalls) == 0 {
-			return result.finish(terminationForFinishReason(response.FinishReason), nil)
+			termination := terminationForFinishReason(response.FinishReason)
+			if text := l.beforeStop(runCtx, turn, termination, &result); text != "" {
+				result.Messages = append(result.Messages, inference.Message{Role: "user", Content: text})
+				continue
+			}
+			return result.finish(termination, nil)
 		}
 
 		if result.ToolCallCount+len(message.ToolCalls) > l.config.MaxToolCalls {
@@ -247,7 +256,7 @@ func (l *Loop) callTool(ctx context.Context, logger *slog.Logger, turn int, resu
 		"tool_type", call.Type,
 		"arguments", call.Arguments,
 	)
-	message, evidence := l.executeToolCall(ctx, call)
+	message, evidence := l.executeToolCall(withTurn(ctx, turn), call)
 	result.ToolCalls = append(result.ToolCalls, evidence)
 	result.Messages = append(result.Messages, message)
 	logger.InfoContext(ctx, "tool call completed",
@@ -258,6 +267,18 @@ func (l *Loop) callTool(ctx context.Context, logger *slog.Logger, turn int, resu
 		"success", evidence.Error == "",
 		"error", evidence.Error,
 	)
+}
+
+// beforeStop runs Hooks.BeforeStop when the model finished on its own and
+// turns and tool calls remain.
+func (l *Loop) beforeStop(ctx context.Context, turn int, termination string, result *Result) string {
+	if l.hooks.BeforeStop == nil || termination != TerminationCompleted {
+		return ""
+	}
+	if result.Turns >= l.config.MaxTurns || result.ToolCallCount >= l.config.MaxToolCalls || ctx.Err() != nil {
+		return ""
+	}
+	return l.hooks.BeforeStop(withTurn(ctx, turn))
 }
 
 func logInferenceResponse(ctx context.Context, logger *slog.Logger, turn int, response inference.Result, duration time.Duration) {
