@@ -1,4 +1,8 @@
 import json
+import sys
+from dataclasses import replace
+
+import yaml
 
 from finetune.data import truncation
 
@@ -87,3 +91,63 @@ def test_a_record_without_a_final_report_is_refused(tmp_path):
         assert "final report" in str(error)
     else:
         raise AssertionError("a record without a final report was accepted")
+
+
+def truncation_dataset(tmp_path, monkeypatch):
+    """A frozen teacher dataset of one attempt with a cut and one without, and
+    tokenizers that count characters."""
+    from tests.test_freeze import CountingTokenizer
+
+    monkeypatch.setattr(truncation, "ROOT", tmp_path)
+    monkeypatch.setattr(truncation.dataset, "DATASETS", tmp_path / "datasets")
+    monkeypatch.setattr(
+        truncation.render, "tokenizer", lambda student: CountingTokenizer(student.family)
+    )
+    raw = tmp_path / "raw"
+    raw.mkdir()
+    attempt(raw / "001.json", CONVERSATION)
+    attempt(raw / "002.json", [*CONVERSATION[:3], {"role": "assistant", "content": "done"}])
+    source = tmp_path / "datasets" / "teacher"
+    source.mkdir(parents=True)
+    paths = ["raw/001.json", "raw/002.json"]
+    manifest = {
+        "train": paths,
+        "attempts": [{"path": p, "scenario": "scenario", "review": "accepted"} for p in paths],
+    }
+    (source / "manifest.yaml").write_text(yaml.safe_dump(manifest))
+    (source / "freeze.json").write_text(json.dumps({"revision": "source-revision"}))
+    return source
+
+
+def test_the_cut_attempts_are_rendered_for_every_student_and_frozen(tmp_path, monkeypatch):
+    source = truncation_dataset(tmp_path, monkeypatch)
+    monkeypatch.setattr(sys, "argv", ["truncation", "--name", "teacher"])
+
+    truncation.main()
+
+    directory = tmp_path / "datasets" / "truncation" / "teacher"
+    cuts = yaml.safe_load((directory / "cuts.yaml").read_text())
+    assert [(c["source"], c["keep_messages"]) for c in cuts] == [("raw/001.json", 8)]
+    frozen = json.loads((directory / "freeze.json").read_text())
+    assert (frozen["attempts"], frozen["with_cut"]) == (2, 1)
+    assert frozen["source_revision"] == "source-revision"
+    assert [r["examples"] for r in frozen["rendered"]] == [1] * len(truncation.CONFIG.students)
+    row = json.loads((directory / "rendered" / "qwen35-9b.jsonl").read_text())
+    assert row["source"] == "raw/001.json"
+    assert source.exists()
+
+
+def test_a_rendering_longer_than_the_limit_is_left_out(tmp_path, monkeypatch):
+    source = truncation_dataset(tmp_path, monkeypatch)
+    config = truncation.CONFIG
+    monkeypatch.setattr(
+        truncation, "CONFIG", replace(config, training=replace(config.training, max_len=5))
+    )
+    directory = tmp_path / "out"
+
+    directory.mkdir()
+    (directory / "cuts.yaml").write_text("[]\n")
+    result = truncation.render_examples(directory, source, ["raw/001.json"])
+
+    assert [r.examples for r in result.rendered] == [0] * len(config.students)
+    assert result.rendered[0].over_length == ["raw/001.json"]
