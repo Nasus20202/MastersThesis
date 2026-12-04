@@ -1,8 +1,6 @@
-// Command kubectl-guard runs in the sandbox in place of kubectl for the
-// Harness condition's bash commands (see package kubectlguard). The Harness
-// mounts it as /opt/harness/bin/kubectl and switches the mechanisms on with
-// HARNESS_PATCH_CHECK=1 and HARNESS_DRY_RUN=1. It must be built without cgo,
-// so it runs in any sandbox image.
+// Command kubectl-guard is mounted in the sandbox as kubectl for the Harness's
+// bash commands (see package kubectlguard). Build it without cgo so it runs in
+// any sandbox image.
 package main
 
 import (
@@ -29,9 +27,7 @@ func main() {
 	args := os.Args[1:]
 	verb, _ := kubectlguard.Verb(args)
 	if !guard.PatchCheck && !guard.DryRun || !kubectlguard.Guards(verb) {
-		// Nothing to check: become the real kubectl with the model's
-		// arguments unchanged, so streaming commands such as logs -f and exec
-		// behave exactly as without the guard.
+		// Become the real kubectl, so logs -f and exec stream as usual.
 		err := syscall.Exec(guard.Kubectl, append([]string{"kubectl"}, args...), os.Environ()) //nolint:gosec // the guard stands in for kubectl
 		fmt.Fprintln(os.Stderr, "kubectl-guard:", err)
 		os.Exit(1)

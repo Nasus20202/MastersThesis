@@ -1,22 +1,13 @@
-// Package kubectlguard is the kubectl guard of the Harness condition (D-048,
-// D-067). The cmd/kubectl-guard program runs it in the sandbox in place of
-// kubectl, for the Harness's bash commands only, so it sees every kubectl
-// invocation with its real arguments and standard input, however the model's
-// command builds them (pipes, here-documents, files written earlier in the
-// same command). It applies two mechanisms:
+// Package kubectlguard is the Harness's kubectl guard (D-048, D-067), run in
+// the sandbox in place of kubectl so it sees each invocation's real arguments
+// and standard input.
 //
-// B, patch syntax check: an inline `kubectl patch` body that does not parse
-// (JSON, or YAML through kubectl's own parser; a `--type=json` body must be a
-// list of operations with "op" and "path") is not run, and the parse error is
-// returned.
+// B, patch syntax check: an inline patch body that does not parse is not run.
+// C, server-side dry-run: apply, patch, replace, create and set run with
+// --dry-run=server first; on failure the real command never runs.
 //
-// C, server-side dry-run: apply, patch, replace, create and set run first
-// with --dry-run=server. If that fails, its error is returned and the cluster
-// is unchanged; otherwise the real command runs. A command that already has
-// --dry-run is passed through.
-//
-// Each firing ends standard error with a marker line that the Harness counts
-// and removes before the model sees the result.
+// Each firing ends standard error with Marker + mechanism, which the Harness
+// counts and removes.
 package kubectlguard
 
 import (
@@ -31,23 +22,20 @@ import (
 	"strings"
 )
 
-// Mechanism names, as the Harness records them.
 const (
 	PatchSyntaxCheck = "patch_syntax_check"
 	ServerDryRun     = "server_dry_run"
 )
 
-// Marker starts the line that reports a firing: Marker + mechanism name.
 const Marker = "##harness-fired:"
 
-// dryRunVerbs are the writes that are tried with --dry-run=server first.
 var dryRunVerbs = []string{"apply", "patch", "replace", "create", "set"}
 
 // flagsWithValue are global kubectl flags whose value is the next word.
 var flagsWithValue = []string{"-n", "--namespace", "--context", "--kubeconfig", "--cluster", "--user", "-s", "--server"}
 
-// Verb returns the first kubectl argument that is not a global flag or its
-// value, and the arguments after it.
+// Verb returns the first argument that is not a global flag or its value, and
+// the arguments after it.
 func Verb(args []string) (string, []string) {
 	for index := 0; index < len(args); index++ {
 		word := args[index]
@@ -69,9 +57,8 @@ type Guard struct {
 	DryRun     bool   // mechanism C
 }
 
-// Run handles one invocation. stdin is nil when the command does not read
-// standard input; otherwise it was read once and serves every run. It writes
-// what the model sees to stdout and stderr and returns the exit code.
+// Run handles one invocation and returns its exit code. stdin, when not nil,
+// serves every run.
 func (g Guard) Run(ctx context.Context, args []string, stdin []byte, stdout, stderr io.Writer) int {
 	verb, _ := Verb(args)
 	local := hasFlag(args, "--local")
@@ -98,12 +85,10 @@ func (g Guard) Run(ctx context.Context, args []string, stdin []byte, stdout, std
 	return g.run(ctx, args, stdin, stdout, stderr)
 }
 
-// Guards reports whether the guard acts on a kubectl verb; every other
-// invocation goes straight to the real kubectl.
+// Guards reports whether the guard acts on a kubectl verb.
 func Guards(verb string) bool { return slices.Contains(dryRunVerbs, verb) }
 
-// ReadsStdin reports whether kubectl would read its manifest from standard
-// input (-f -).
+// ReadsStdin reports -f - and -f /dev/stdin.
 func ReadsStdin(args []string) bool {
 	value, ok := flagValue(args, "-f", "--filename")
 	return ok && (value == "-" || value == "/dev/stdin")
@@ -113,8 +98,7 @@ func ReadsStdin(args []string) bool {
 func (g Guard) patchError(ctx context.Context, args []string, body string, stdin []byte) string {
 	var document any
 	if json.Unmarshal([]byte(body), &document) != nil {
-		// Not JSON: kubectl's own parser decides whether it is valid YAML. A
-		// client-side dry-run changes nothing.
+		// Not JSON: kubectl's own parser decides whether it is valid YAML.
 		var errOut bytes.Buffer
 		code := g.run(ctx, append(slices.Clone(args), "--dry-run=client", "-o", "name"), stdin, io.Discard, &errOut)
 		message := errOut.String()
@@ -165,8 +149,7 @@ func fire(stderr io.Writer, mechanism string, code int) int {
 	return code
 }
 
-// flagValue returns the value of the first of names, given as `name value`
-// or `name=value`.
+// flagValue reads `name value` and `name=value`.
 func flagValue(args []string, names ...string) (string, bool) {
 	for index, word := range args {
 		for _, name := range names {
