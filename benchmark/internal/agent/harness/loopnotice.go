@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,14 +14,14 @@ import (
 )
 
 // Mechanism F, the loop notice (D-048, D-067): when the same read-only bash
-// command returns the same output three times in a row with no write in
-// between, one line is appended to the third result, once per command.
-// Outputs are compared with ages and timestamps masked, so a `kubectl get`
-// whose AGE column is the only change counts as the same result.
+// command returns the same output a number of times in a row (Repeats in the
+// config) with no write in between, one line is appended to the last result,
+// once per command. Outputs are compared with ages and timestamps masked, so
+// a `kubectl get` whose AGE column is the only change counts as the same
+// result.
 const (
-	loopMechanism = "loop_notice"
-	loopRepeats   = 3
-	loopNotice    = "This command has returned the same result 3 times. Repeating it will not change the outcome; either act on it or finish."
+	loopMechanism    = "loop_notice"
+	loopNoticeFormat = "This command has returned the same result %d times. Repeating it will not change the outcome; either act on it or finish."
 )
 
 // kubectlWriteVerbs change cluster state. A bash command that runs one is a
@@ -40,13 +41,14 @@ var fileWriteTools = []string{"write_file", "edit_file"}
 type loopState struct {
 	mu       sync.Mutex
 	recorder *common.Recorder
+	repeats  int
 	last     map[string]string // command → last output since the last write
-	repeats  map[string]int
+	seen     map[string]int    // command → times in a row it returned last
 	notified map[string]bool
 }
 
-func newLoopState(recorder *common.Recorder) *loopState {
-	return &loopState{recorder: recorder, last: map[string]string{}, repeats: map[string]int{}, notified: map[string]bool{}}
+func newLoopState(recorder *common.Recorder, repeats int) *loopState {
+	return &loopState{recorder: recorder, repeats: repeats, last: map[string]string{}, seen: map[string]int{}, notified: map[string]bool{}}
 }
 
 // reset forgets all outputs: a write, or a message from the check before
@@ -55,32 +57,37 @@ func (s *loopState) reset() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	clear(s.last)
-	clear(s.repeats)
+	clear(s.seen)
 }
 
-// timeValues are the ages and timestamps that change between otherwise equal
-// outputs: kubectl ages such as 45s, 5m10s or 3d4h, RFC 3339 and log
-// timestamps, and the RFC 1123 dates of kubectl describe.
-var timeValues = regexp.MustCompile(`\b\d+(?:\.\d+)?(?:ms|[smhdy])(?:\d+(?:ms|[smhd]))*\b` +
-	`|\d{4}[-/]\d{2}[-/]\d{2}[ T]\d{2}:\d{2}:\d{2}(?:[.,]\d+)?(?:Z|[+-]\d{2}:?\d{2})?` +
-	`|[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} [+-]\d{4}`)
+// Ages and timestamps change between otherwise equal outputs: kubectl's AGE
+// and LAST SEEN columns (45s, 5m10s, 3d4h) and the RFC 3339 times of YAML
+// output and logs.
+var (
+	ages       = regexp.MustCompile(`\b\d+[smhdy](\d+[smhd])?\b`)
+	timestamps = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}\S*`)
+)
+
+func maskTimes(output string) string {
+	return ages.ReplaceAllString(timestamps.ReplaceAllString(output, "<time>"), "<age>")
+}
 
 // observe records one bash result and returns the notice when it fires.
 func (s *loopState) observe(command, output string) string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	output = timeValues.ReplaceAllString(output, "<time>")
+	output = maskTimes(output)
 	if previous, ok := s.last[command]; ok && previous == output {
-		s.repeats[command]++
+		s.seen[command]++
 	} else {
 		s.last[command] = output
-		s.repeats[command] = 1
+		s.seen[command] = 1
 	}
-	if s.repeats[command] < loopRepeats || s.notified[command] {
+	if s.seen[command] < s.repeats || s.notified[command] {
 		return ""
 	}
 	s.notified[command] = true
-	return loopNotice
+	return fmt.Sprintf(loopNoticeFormat, s.repeats)
 }
 
 // loopTool wraps one tool. Bash results are compared; writes reset.
@@ -141,11 +148,16 @@ func isWrite(command string) bool {
 	return false
 }
 
-// shellWords splits a command at whitespace and shell separators.
+// shellSeparators end a word in a bash command: whitespace, the operators
+// that chain or pipe commands (; | &), and the characters that open a
+// subshell or a command substitution (( ) ` $). Splitting at them finds the
+// kubectl in `a && kubectl ...`, `x=$(kubectl ...)` or `(kubectl ...)`.
+const shellSeparators = " \t\n;|&()`$"
+
+// shellWords splits a command into words at shellSeparators. It does not
+// parse quotes; it only has to find kubectl and the verb after it.
 func shellWords(command string) []string {
-	return strings.FieldsFunc(command, func(r rune) bool {
-		return r == ' ' || r == '\t' || r == '\n' || r == ';' || r == '|' || r == '&' || r == '(' || r == ')' || r == '`' || r == '$'
-	})
+	return strings.FieldsFunc(command, func(r rune) bool { return strings.ContainsRune(shellSeparators, r) })
 }
 
 // kubectlInvocations returns the words after each kubectl in command.

@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -29,8 +30,10 @@ func bashCall(command string) inference.ToolCall {
 	return inference.ToolCall{ID: "call", Type: "function", Name: "bash", Arguments: string(arguments)}
 }
 
+var loopNoticeText = fmt.Sprintf(loopNoticeFormat, 3)
+
 func newLoopTools(recorder *common.Recorder) (loopTool, loopTool, *echoTool) {
-	state := newLoopState(recorder)
+	state := newLoopState(recorder, 3)
 	bash := &echoTool{name: "bash", output: "exit_code: 0\nstdout:\nNAME READY\nstderr:\n"}
 	return loopTool{Tool: bash, state: state}, loopTool{Tool: &echoTool{name: "write_file"}, state: state}, bash
 }
@@ -41,11 +44,11 @@ func TestLoopNoticeFiresOnTheThirdIdenticalResultOnce(t *testing.T) {
 	ctx := context.Background()
 	get := bashCall("kubectl get pods -n default")
 
-	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNotice)
-	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNotice)
+	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNoticeText)
+	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNoticeText)
 	third := bash.Execute(ctx, get).Content
-	assert.True(t, strings.HasSuffix(third, "stderr:\n"+loopNotice), third)
-	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNotice, "once per command per attempt")
+	assert.True(t, strings.HasSuffix(third, "stderr:\n"+loopNoticeText), third)
+	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNoticeText, "once per command per attempt")
 	assert.Len(t, recorder.Firings(), 1)
 }
 
@@ -62,7 +65,7 @@ func TestLoopNoticeIgnoresAgesAndTimestamps(t *testing.T) {
 	echo.output = "app-1   0/1   CrashLoopBackOff   4 (1m14s ago)   5m34s\n2026-12-04 11:00:24 started"
 	result := bash.Execute(ctx, get)
 
-	assert.Contains(t, result.Content, loopNotice)
+	assert.Contains(t, result.Content, loopNoticeText)
 	assert.Contains(t, result.Content, "5m34s", "the model sees the real output")
 	echo.output = "app-1   0/1   CrashLoopBackOff   5 (2s ago)   5m40s\n2026-12-04 11:00:30 started"
 	bash.Execute(ctx, get)
@@ -78,7 +81,7 @@ func TestLoopNoticeNeedsTheSameOutput(t *testing.T) {
 	bash.Execute(ctx, get)
 	bash.Execute(ctx, get)
 	echo.output = "changed"
-	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNotice)
+	assert.NotContains(t, bash.Execute(ctx, get).Content, loopNoticeText)
 	assert.Empty(t, recorder.Firings())
 }
 
@@ -98,7 +101,7 @@ func TestLoopNoticeResetsOnWrites(t *testing.T) {
 			bash.Execute(ctx, get)
 			bash.Execute(ctx, get)
 			write(bash, file)
-			assert.NotContains(t, bash.Execute(ctx, get).Content, loopNotice)
+			assert.NotContains(t, bash.Execute(ctx, get).Content, loopNoticeText)
 			assert.Empty(t, recorder.Firings())
 		})
 	}
@@ -109,7 +112,7 @@ func TestLoopNoticeExemptsWaitingCommands(t *testing.T) {
 		recorder := common.NewRecorder(loopMechanism)
 		bash, _, _ := newLoopTools(recorder)
 		for range 4 {
-			assert.NotContains(t, bash.Execute(context.Background(), bashCall(command)).Content, loopNotice, command)
+			assert.NotContains(t, bash.Execute(context.Background(), bashCall(command)).Content, loopNoticeText, command)
 		}
 	}
 }
@@ -130,7 +133,7 @@ func TestHarnessRecordsMechanismsInTheAttempt(t *testing.T) {
 		{Message: inference.Message{Role: "assistant", Content: "Still done."}, FinishReason: "stop"},
 		{Message: inference.Message{Role: "assistant", Content: "Really done."}, FinishReason: "stop"},
 	}}
-	agent, err := New(client, &clusterShell{lists: lists}, common.Config{MaxTurns: 5, MaxToolCalls: 5}, "", nil, testSearch(t), Mechanisms{CheckBeforeFinishing: true, LoopNotice: true})
+	agent, err := New(client, &clusterShell{lists: lists}, common.Config{MaxTurns: 5, MaxToolCalls: 5}, "", nil, testSearch(t), Mechanisms{CheckBeforeFinishing: true, LoopNotice: true, Check: testCheckLimits, LoopRepeats: 3})
 	require.NoError(t, err)
 
 	result, err := agent.Run(context.Background(), "Fix it.")

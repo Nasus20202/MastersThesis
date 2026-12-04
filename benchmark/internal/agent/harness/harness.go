@@ -30,6 +30,9 @@ var defaultSystemPrompt string
 type Mechanisms struct {
 	CheckBeforeFinishing bool // A
 	LoopNotice           bool // F
+
+	Check       CheckLimits // of A
+	LoopRepeats int         // of F: equal results in a row before the notice
 }
 
 // names lists the switched-on mechanisms, so their counts are recorded even
@@ -72,13 +75,13 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	hooks := common.Hooks{Recorder: recorder}
 	var loop *loopState
 	if mechanisms.LoopNotice {
-		loop = newLoopState(recorder)
+		loop = newLoopState(recorder, mechanisms.LoopRepeats)
 		for index, tool := range tools {
 			tools[index] = loopTool{Tool: tool, state: loop}
 		}
 	}
 	if mechanisms.CheckBeforeFinishing {
-		check := &finishCheck{shell: shell, recorder: recorder, now: time.Now}
+		check := &finishCheck{shell: shell, recorder: recorder, limits: mechanisms.Check, now: time.Now}
 		hooks.BeforeStop = func(ctx context.Context) string {
 			text := check.run(ctx)
 			if text != "" && loop != nil {

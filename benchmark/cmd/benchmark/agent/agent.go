@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"slices"
 	"strings"
+	"time"
 
 	benchmarkconfig "github.com/Nasus20202/MastersThesis/benchmark/cmd/internal/config"
 	"github.com/Nasus20202/MastersThesis/benchmark/cmd/internal/inferenceenv"
@@ -116,10 +118,9 @@ func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragag
 		if search == nil {
 			return nil, errors.New("harness agent requires an opened retrieval index")
 		}
-		settings := benchmarkConfig.Agents.Harness.Mechanisms
-		mechanisms := harnessagent.Mechanisms{
-			CheckBeforeFinishing: settings.CheckBeforeFinishing,
-			LoopNotice:           settings.LoopNotice,
+		mechanisms, err := harnessMechanisms(benchmarkConfig.Agents.Harness)
+		if err != nil {
+			return nil, err
 		}
 		systemPrompt, err := readSystemPrompt(benchmarkConfig.Agents.Harness.SystemPromptFile)
 		if err != nil {
@@ -186,6 +187,41 @@ func configuredLoopConfig(values benchmarkconfig.LoopConfig) (common.Config, err
 		result.FileTools = *values.FileTools
 	}
 	return result, nil
+}
+
+// harnessMechanisms switches the configured mechanisms on with their limits.
+// A switched-on mechanism needs every one of its limits.
+func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.Mechanisms, error) {
+	on, limits := values.Mechanisms, values.Limits
+	mechanisms := harnessagent.Mechanisms{
+		CheckBeforeFinishing: on.CheckBeforeFinishing,
+		LoopNotice:           on.LoopNotice,
+		Check: harnessagent.CheckLimits{
+			MaxFirings:  limits.CheckMaxFirings,
+			MaxBytes:    limits.CheckMaxBytes,
+			MinAge:      time.Duration(limits.CheckMinAgeSeconds) * time.Second,
+			EventWindow: time.Duration(limits.CheckEventWindowSeconds) * time.Second,
+			Timeout:     time.Duration(limits.CheckTimeoutSeconds) * time.Second,
+		},
+		LoopRepeats: limits.LoopNoticeRepeats,
+	}
+	required := map[string]int{}
+	if on.CheckBeforeFinishing {
+		required["check_max_firings"] = limits.CheckMaxFirings
+		required["check_max_bytes"] = limits.CheckMaxBytes
+		required["check_min_age_seconds"] = limits.CheckMinAgeSeconds
+		required["check_event_window_seconds"] = limits.CheckEventWindowSeconds
+		required["check_timeout_seconds"] = limits.CheckTimeoutSeconds
+	}
+	if on.LoopNotice {
+		required["loop_notice_repeats"] = limits.LoopNoticeRepeats
+	}
+	for _, name := range slices.Sorted(maps.Keys(required)) {
+		if required[name] < 1 {
+			return harnessagent.Mechanisms{}, fmt.Errorf("agents.harness.limits.%s must be at least 1", name)
+		}
+	}
+	return mechanisms, nil
 }
 
 // readSystemPrompt reads a configured system prompt file. An empty path returns

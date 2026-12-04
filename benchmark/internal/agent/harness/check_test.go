@@ -24,13 +24,14 @@ type clusterShell struct {
 func (s *clusterShell) Exec(_ context.Context, spec command.Spec) (command.Result, error) {
 	line := strings.Join(spec.Args, " ")
 	s.commands = append(s.commands, line)
+	query := strings.Join(spec.Args[3:], " ")
 	for _, object := range s.missing {
-		if strings.Contains(line, "kubectl get "+object+" ") {
+		if strings.HasPrefix(query, "get "+object+" ") {
 			return command.Result{ExitCode: 1, Stderr: `Error from server (NotFound): pods "x" not found`}, nil
 		}
 	}
 	for resource, output := range s.lists {
-		if strings.Contains(line, "kubectl get "+resource+" ") {
+		if strings.HasPrefix(query, "get "+resource+" ") {
 			return command.Result{Stdout: output}, nil
 		}
 	}
@@ -39,18 +40,23 @@ func (s *clusterShell) Exec(_ context.Context, spec command.Spec) (command.Resul
 
 func healthyCluster() map[string]string {
 	return map[string]string{
-		"deployments,statefulsets,daemonsets": `{"items":[{"kind":"Deployment","metadata":{"name":"app","namespace":"default"},"spec":{"replicas":2},"status":{"updatedReplicas":2,"readyReplicas":2,"availableReplicas":2}}]}`,
-		"pods":                                `{"items":[{"kind":"Pod","metadata":{"name":"app-1","namespace":"default","creationTimestamp":"2026-12-04T11:00:00Z"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-12-04T11:01:00Z"}]}}]}`,
-		"jobs":                                `{"items":[]}`,
-		"persistentvolumeclaims":              `{"items":[]}`,
-		"events":                              `{"items":[]}`,
+		"deployments":            `{"items":[{"kind":"Deployment","metadata":{"name":"app","namespace":"default"},"spec":{"replicas":2},"status":{"updatedReplicas":2,"readyReplicas":2,"availableReplicas":2}}]}`,
+		"statefulsets":           `{"items":[]}`,
+		"daemonsets":             `{"items":[]}`,
+		"pods":                   `{"items":[{"kind":"Pod","metadata":{"name":"app-1","namespace":"default","creationTimestamp":"2026-12-04T11:00:00Z"},"status":{"phase":"Running","conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-12-04T11:01:00Z"}]}}]}`,
+		"jobs":                   `{"items":[]}`,
+		"persistentvolumeclaims": `{"items":[]}`,
+		"events":                 `{"items":[]}`,
 	}
 }
 
 func newCheck(shell common.Shell) (*finishCheck, *common.Recorder) {
 	recorder := common.NewRecorder(checkMechanism)
-	return &finishCheck{shell: shell, recorder: recorder, now: func() time.Time { return checkNow }}, recorder
+	return &finishCheck{shell: shell, recorder: recorder, limits: testCheckLimits, now: func() time.Time { return checkNow }}, recorder
 }
+
+// testCheckLimits are the limits of the frozen spec (D-067), as in config.yaml.
+var testCheckLimits = CheckLimits{MaxFirings: 2, MaxBytes: 2048, MinAge: time.Minute, EventWindow: 5 * time.Minute, Timeout: 30 * time.Second}
 
 func TestCheckIsSilentOnAHealthyCluster(t *testing.T) {
 	shell := &clusterShell{lists: healthyCluster()}
@@ -59,16 +65,16 @@ func TestCheckIsSilentOnAHealthyCluster(t *testing.T) {
 	assert.Empty(t, check.run(context.Background()))
 	assert.Empty(t, recorder.Firings())
 	for _, line := range shell.commands {
-		assert.True(t, strings.HasPrefix(line, "-lc kubectl get "), line)
+		assert.True(t, strings.HasPrefix(line, `-lc kubectl "$@" kubectl get `), line)
 	}
 }
 
 func TestCheckListsUnreadyStateAsFacts(t *testing.T) {
 	lists := healthyCluster()
-	lists["deployments,statefulsets,daemonsets"] = `{"items":[
+	lists["deployments"] = `{"items":[
 		{"kind":"Deployment","metadata":{"name":"app","namespace":"default"},"spec":{"replicas":3},"status":{"updatedReplicas":3,"readyReplicas":2,"availableReplicas":2}},
-		{"kind":"Deployment","metadata":{"name":"coredns","namespace":"kube-system"},"spec":{"replicas":2},"status":{}},
-		{"kind":"DaemonSet","metadata":{"name":"agent","namespace":"ops"},"status":{"desiredNumberScheduled":1,"updatedNumberScheduled":1,"numberReady":1,"numberAvailable":1}}]}`
+		{"kind":"Deployment","metadata":{"name":"coredns","namespace":"kube-system"},"spec":{"replicas":2},"status":{}}]}`
+	lists["daemonsets"] = `{"items":[{"kind":"DaemonSet","metadata":{"name":"agent","namespace":"ops"},"status":{"desiredNumberScheduled":1,"updatedNumberScheduled":1,"numberReady":1,"numberAvailable":1}}]}`
 	lists["pods"] = `{"items":[
 		{"kind":"Pod","metadata":{"name":"app-2","namespace":"default","creationTimestamp":"2026-12-04T11:50:00Z"},"status":{"phase":"Pending"}},
 		{"kind":"Pod","metadata":{"name":"app-3","namespace":"default","creationTimestamp":"2026-12-04T11:59:30Z"},"status":{"phase":"Pending"}},
@@ -117,7 +123,7 @@ func TestCheckMessageStaysWithin2KiB(t *testing.T) {
 	check, _ := newCheck(&clusterShell{lists: map[string]string{"persistentvolumeclaims": `{"items":[` + strings.Join(items, ",") + `]}`}})
 
 	text := check.run(context.Background())
-	assert.LessOrEqual(t, len(text), checkMaxBytes)
+	assert.LessOrEqual(t, len(text), testCheckLimits.MaxBytes)
 	assert.Contains(t, text, " more\n")
 	assert.True(t, strings.HasSuffix(text, checkEnding))
 }

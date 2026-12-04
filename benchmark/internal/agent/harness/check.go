@@ -8,6 +8,11 @@ import (
 	"strings"
 	"time"
 
+	appsv1 "k8s.io/api/apps/v1"
+	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/command"
 )
@@ -15,15 +20,13 @@ import (
 // Mechanism A, the check before finishing (D-048, D-067): when the model
 // stops, the cluster is read with the agent's own kubectl and any unready
 // state is listed as facts. It reads only the cluster, never scenario files.
+// Its limits come from the config (CheckLimits).
 const (
-	checkMechanism   = "check_before_finishing"
-	checkMaxFirings  = 2
-	checkMaxBytes    = 2048
-	checkMinAge      = 60 * time.Second
-	checkEventWindow = 5 * time.Minute
-	checkTimeout     = 30 * time.Second
-	checkIntro       = "Before you finish, the cluster shows:\n"
-	checkEnding      = "Decide whether these belong to your task; continue if they do."
+	checkMechanism    = "check_before_finishing"
+	checkIntro        = "Before you finish, the cluster shows:\n"
+	checkEnding       = "Decide whether these belong to your task; continue if they do."
+	checkMoreFormat   = "- and %d more\n"
+	eventMessageBytes = 160
 )
 
 // systemNamespaces hold the cluster's own components. The check reads every
@@ -34,9 +37,19 @@ var systemNamespaces = []string{
 	"calico-system", "calico-apiserver", "tigera-operator",
 }
 
+// CheckLimits bound the check before finishing.
+type CheckLimits struct {
+	MaxFirings  int           // per attempt
+	MaxBytes    int           // of one message
+	MinAge      time.Duration // before a Pending or unready Pod is reported
+	EventWindow time.Duration // how far back Warning events are read
+	Timeout     time.Duration // for all queries of one check
+}
+
 type finishCheck struct {
 	shell    common.Shell
 	recorder *common.Recorder
+	limits   CheckLimits
 	now      func() time.Time
 	firings  int
 }
@@ -44,30 +57,35 @@ type finishCheck struct {
 // run returns the message for the model, or "" when the check finds nothing
 // or has fired its limit.
 func (c *finishCheck) run(ctx context.Context) string {
-	if c.firings >= checkMaxFirings {
+	if c.firings >= c.limits.MaxFirings {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	ctx, cancel := context.WithTimeout(ctx, c.limits.Timeout)
 	defer cancel()
 	observations := c.observe(ctx)
 	if len(observations) == 0 {
 		return ""
 	}
-	text := formatCheck(observations)
+	text := formatCheck(observations, c.limits.MaxBytes)
 	c.firings++
 	c.recorder.Fire(ctx, checkMechanism, text)
 	return text
 }
 
-func formatCheck(observations []string) string {
-	const moreReserve = len("- and 1000 more\n")
-	budget := checkMaxBytes - len(checkIntro) - len(checkEnding)
+// formatCheck lists the observations within maxBytes, ending with how many
+// did not fit.
+func formatCheck(observations []string, maxBytes int) string {
+	moreReserve := len(fmt.Sprintf(checkMoreFormat, len(observations)))
+	budget := maxBytes - len(checkIntro) - len(checkEnding)
 	var lines strings.Builder
 	for index, observation := range observations {
 		line := "- " + observation + "\n"
-		last := index == len(observations)-1
-		if (last && lines.Len()+len(line) > budget) || (!last && lines.Len()+len(line) > budget-moreReserve) {
-			fmt.Fprintf(&lines, "- and %d more\n", len(observations)-index)
+		reserve := moreReserve
+		if index == len(observations)-1 {
+			reserve = 0
+		}
+		if lines.Len()+len(line) > budget-reserve {
+			fmt.Fprintf(&lines, checkMoreFormat, len(observations)-index)
 			break
 		}
 		lines.WriteString(line)
@@ -75,51 +93,49 @@ func formatCheck(observations []string) string {
 	return checkIntro + lines.String() + checkEnding
 }
 
-type objectList struct {
-	Items []object `json:"items"`
-}
-
-type object struct {
-	Kind     string `json:"kind"`
-	Metadata struct {
-		Name              string     `json:"name"`
-		Namespace         string     `json:"namespace"`
-		CreationTimestamp time.Time  `json:"creationTimestamp"`
-		DeletionTimestamp *time.Time `json:"deletionTimestamp"`
-	} `json:"metadata"`
-	Spec   json.RawMessage `json:"spec"`
-	Status json.RawMessage `json:"status"`
-}
-
-func (o object) key() string { return o.Metadata.Namespace + "/" + o.Metadata.Name }
-
 // observe lists unready state in all namespaces. A query that fails is
 // skipped: the check reports what it can read and invents nothing.
 func (c *finishCheck) observe(ctx context.Context) []string {
 	var observations []string
-	if items, ok := c.list(ctx, "deployments,statefulsets,daemonsets"); ok {
-		for _, item := range items {
-			observations = appendIf(observations, controllerObservation(item))
+	var deployments appsv1.DeploymentList
+	if c.list(ctx, "deployments", &deployments) {
+		for _, item := range deployments.Items {
+			observations = appendIf(observations, rolloutObservation("Deployment", item.ObjectMeta,
+				replicas(item.Spec.Replicas), item.Status.UpdatedReplicas, item.Status.ReadyReplicas, item.Status.AvailableReplicas))
+		}
+	}
+	var statefulSets appsv1.StatefulSetList
+	if c.list(ctx, "statefulsets", &statefulSets) {
+		for _, item := range statefulSets.Items {
+			observations = appendIf(observations, rolloutObservation("StatefulSet", item.ObjectMeta,
+				replicas(item.Spec.Replicas), item.Status.UpdatedReplicas, item.Status.ReadyReplicas, item.Status.AvailableReplicas))
+		}
+	}
+	var daemonSets appsv1.DaemonSetList
+	if c.list(ctx, "daemonsets", &daemonSets) {
+		for _, item := range daemonSets.Items {
+			observations = appendIf(observations, rolloutObservation("DaemonSet", item.ObjectMeta,
+				item.Status.DesiredNumberScheduled, item.Status.UpdatedNumberScheduled, item.Status.NumberReady, item.Status.NumberAvailable))
 		}
 	}
 	now := c.now()
-	if items, ok := c.list(ctx, "pods"); ok {
-		for _, item := range items {
-			observations = appendIf(observations, podObservation(item, now))
+	var pods corev1.PodList
+	if c.list(ctx, "pods", &pods) {
+		for _, item := range pods.Items {
+			observations = appendIf(observations, podObservation(item, now, c.limits.MinAge))
 		}
 	}
-	if items, ok := c.list(ctx, "jobs"); ok {
-		for _, item := range items {
+	var jobs batchv1.JobList
+	if c.list(ctx, "jobs", &jobs) {
+		for _, item := range jobs.Items {
 			observations = appendIf(observations, jobObservation(item))
 		}
 	}
-	if items, ok := c.list(ctx, "persistentvolumeclaims"); ok {
-		for _, item := range items {
-			var status struct {
-				Phase string `json:"phase"`
-			}
-			if json.Unmarshal(item.Status, &status) == nil && status.Phase == "Pending" {
-				observations = append(observations, fmt.Sprintf("PersistentVolumeClaim %s is Pending", item.key()))
+	var claims corev1.PersistentVolumeClaimList
+	if c.list(ctx, "persistentvolumeclaims", &claims) {
+		for _, item := range claims.Items {
+			if item.Status.Phase == corev1.ClaimPending {
+				observations = append(observations, "PersistentVolumeClaim "+key(item.ObjectMeta)+" is Pending")
 			}
 		}
 	}
@@ -134,108 +150,72 @@ func appendIf(observations []string, observation string) []string {
 	return append(observations, observation)
 }
 
+func key(meta metav1.ObjectMeta) string { return meta.Namespace + "/" + meta.Name }
+
+// replicas is a Deployment's or StatefulSet's requested count; Kubernetes
+// defaults a missing one to 1.
+func replicas(requested *int32) int32 {
+	if requested == nil {
+		return 1
+	}
+	return *requested
+}
+
 func (c *finishCheck) kubectl(ctx context.Context, args ...string) ([]byte, bool) {
-	// Through a login shell, like the agent's own bash tool, so the check sees
-	// the same environment. The arguments are fixed words.
-	result, err := c.shell.Exec(ctx, command.Spec{Program: "bash", Args: []string{"-lc", "kubectl " + strings.Join(args, " ")}})
+	return kubectl(ctx, c.shell, args...)
+}
+
+// kubectl runs the real kubectl in the sandbox through a login shell, like the
+// agent's bash tool, so it sees the same environment. Arguments, which may
+// come from the model, are passed as positional parameters, never as shell
+// text. It returns standard output, or standard error when kubectl fails.
+func kubectl(ctx context.Context, shell common.Shell, args ...string) ([]byte, bool) {
+	result, err := shell.Exec(ctx, command.Spec{Program: "bash", Args: append([]string{"-lc", `kubectl "$@"`, "kubectl"}, args...)})
 	if err != nil || result.ExitCode != 0 {
-		return nil, false
+		return []byte(result.Stderr), false
 	}
 	return []byte(result.Stdout), true
 }
 
-func (c *finishCheck) list(ctx context.Context, resources string) ([]object, bool) {
-	output, ok := c.kubectl(ctx, "get", resources, "--all-namespaces", "-o", "json")
-	if !ok {
-		return nil, false
-	}
-	var list objectList
-	if json.Unmarshal(output, &list) != nil {
-		return nil, false
-	}
-	return list.Items, true
+// list reads one resource in all namespaces into list.
+func (c *finishCheck) list(ctx context.Context, resource string, list any) bool {
+	output, ok := c.kubectl(ctx, "get", resource, "--all-namespaces", "-o", "json")
+	return ok && json.Unmarshal(output, list) == nil
 }
 
-func controllerObservation(item object) string {
-	var desired, updated, ready, available int
-	switch item.Kind {
-	case "Deployment", "StatefulSet":
-		var spec struct {
-			Replicas *int `json:"replicas"`
-		}
-		var status struct {
-			Updated   int `json:"updatedReplicas"`
-			Ready     int `json:"readyReplicas"`
-			Available int `json:"availableReplicas"`
-		}
-		_ = json.Unmarshal(item.Spec, &spec)
-		_ = json.Unmarshal(item.Status, &status)
-		desired = 1
-		if spec.Replicas != nil {
-			desired = *spec.Replicas
-		}
-		updated, ready, available = status.Updated, status.Ready, status.Available
-	case "DaemonSet":
-		var status struct {
-			Desired   int `json:"desiredNumberScheduled"`
-			Updated   int `json:"updatedNumberScheduled"`
-			Ready     int `json:"numberReady"`
-			Available int `json:"numberAvailable"`
-		}
-		_ = json.Unmarshal(item.Status, &status)
-		desired, updated, ready, available = status.Desired, status.Updated, status.Ready, status.Available
-	default:
-		return ""
-	}
+func rolloutObservation(kind string, meta metav1.ObjectMeta, desired, updated, ready, available int32) string {
 	if updated >= desired && ready >= desired && available >= desired {
 		return ""
 	}
-	return fmt.Sprintf("%s %s: %d requested, %d updated, %d ready, %d available", item.Kind, item.key(), desired, updated, ready, available)
+	return fmt.Sprintf("%s %s: %d requested, %d updated, %d ready, %d available", kind, key(meta), desired, updated, ready, available)
 }
 
-type podStatus struct {
-	Phase      string `json:"phase"`
-	Conditions []struct {
-		Type               string    `json:"type"`
-		Status             string    `json:"status"`
-		LastTransitionTime time.Time `json:"lastTransitionTime"`
-	} `json:"conditions"`
-	ContainerStatuses []struct {
-		Name  string `json:"name"`
-		State struct {
-			Waiting *struct {
-				Reason string `json:"reason"`
-			} `json:"waiting"`
-		} `json:"state"`
-	} `json:"containerStatuses"`
-}
-
-func podObservation(item object, now time.Time) string {
-	name := "Pod " + item.key()
-	if deleted := item.Metadata.DeletionTimestamp; deleted != nil {
-		if now.Sub(*deleted) > checkMinAge {
-			return fmt.Sprintf("%s has been Terminating for %ds", name, int(now.Sub(*deleted).Seconds()))
+func podObservation(pod corev1.Pod, now time.Time, minAge time.Duration) string {
+	name := "Pod " + key(pod.ObjectMeta)
+	if deleted := pod.DeletionTimestamp; deleted != nil {
+		if age := now.Sub(deleted.Time); age > minAge {
+			return fmt.Sprintf("%s has been Terminating for %ds", name, int(age.Seconds()))
 		}
 		return ""
 	}
-	var status podStatus
-	if json.Unmarshal(item.Status, &status) != nil || status.Phase == "Succeeded" || status.Phase == "Failed" {
+	switch pod.Status.Phase {
+	case corev1.PodSucceeded, corev1.PodFailed:
 		return ""
 	}
-	for _, container := range status.ContainerStatuses {
+	for _, container := range pod.Status.ContainerStatuses {
 		if waiting := container.State.Waiting; waiting != nil && waiting.Reason == "CrashLoopBackOff" {
 			return fmt.Sprintf("%s: container %s is in CrashLoopBackOff", name, container.Name)
 		}
 	}
-	if status.Phase == "Pending" {
-		if age := now.Sub(item.Metadata.CreationTimestamp); age > checkMinAge {
+	if pod.Status.Phase == corev1.PodPending {
+		if age := now.Sub(pod.CreationTimestamp.Time); age > minAge {
 			return fmt.Sprintf("%s has been Pending for %ds", name, int(age.Seconds()))
 		}
 		return ""
 	}
-	for _, condition := range status.Conditions {
-		if condition.Type == "Ready" && condition.Status != "True" {
-			if age := now.Sub(condition.LastTransitionTime); age > checkMinAge {
+	for _, condition := range pod.Status.Conditions {
+		if condition.Type == corev1.PodReady && condition.Status != corev1.ConditionTrue {
+			if age := now.Sub(condition.LastTransitionTime.Time); age > minAge {
 				return fmt.Sprintf("%s has not been Ready for %ds", name, int(age.Seconds()))
 			}
 		}
@@ -243,86 +223,41 @@ func podObservation(item object, now time.Time) string {
 	return ""
 }
 
-func jobObservation(item object) string {
-	var status struct {
-		Conditions []struct {
-			Type   string `json:"type"`
-			Status string `json:"status"`
-			Reason string `json:"reason"`
-		} `json:"conditions"`
-	}
-	if json.Unmarshal(item.Status, &status) != nil {
-		return ""
-	}
-	for _, condition := range status.Conditions {
-		if condition.Type == "Failed" && condition.Status == "True" {
-			return fmt.Sprintf("Job %s failed (%s)", item.key(), condition.Reason)
+func jobObservation(job batchv1.Job) string {
+	for _, condition := range job.Status.Conditions {
+		if condition.Type == batchv1.JobFailed && condition.Status == corev1.ConditionTrue {
+			return fmt.Sprintf("Job %s failed (%s)", key(job.ObjectMeta), condition.Reason)
 		}
 	}
 	return ""
 }
 
-type eventList struct {
-	Items []struct {
-		Metadata struct {
-			Namespace string `json:"namespace"`
-		} `json:"metadata"`
-		InvolvedObject struct {
-			Kind string `json:"kind"`
-			Name string `json:"name"`
-		} `json:"involvedObject"`
-		Reason        string     `json:"reason"`
-		Message       string     `json:"message"`
-		LastTimestamp *time.Time `json:"lastTimestamp"`
-		EventTime     *time.Time `json:"eventTime"`
-		Series        *struct {
-			LastObservedTime *time.Time `json:"lastObservedTime"`
-		} `json:"series"`
-	} `json:"items"`
-}
-
-const eventMessageBytes = 160
-
-// warningEvents lists Warning events of the last 5 minutes whose object still
-// exists, one per object and reason. Events outlive their objects, so without
-// the existence check the Pods of a replaced ReplicaSet are reported after the
-// fix is done.
+// warningEvents lists recent Warning events outside the system namespaces,
+// once per object and reason, whose object still exists.
 func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string {
+	var events corev1.EventList
 	output, ok := c.kubectl(ctx, "get", "events", "--all-namespaces", "--field-selector", "type=Warning", "-o", "json")
-	if !ok {
-		return nil
-	}
-	var events eventList
-	if json.Unmarshal(output, &events) != nil {
+	if !ok || json.Unmarshal(output, &events) != nil {
 		return nil
 	}
 	seen := map[string]bool{}
 	exists := map[string]bool{}
 	var observations []string
 	for _, event := range events.Items {
-		if slices.Contains(systemNamespaces, event.Metadata.Namespace) {
+		if slices.Contains(systemNamespaces, event.Namespace) {
 			continue
 		}
-		var last *time.Time
-		switch {
-		case event.Series != nil && event.Series.LastObservedTime != nil:
-			last = event.Series.LastObservedTime
-		case event.LastTimestamp != nil:
-			last = event.LastTimestamp
-		default:
-			last = event.EventTime
-		}
-		if last == nil || now.Sub(*last) > checkEventWindow {
+		if last := lastSeen(event); last.IsZero() || now.Sub(last) > c.limits.EventWindow {
 			continue
 		}
-		key := event.Metadata.Namespace + "/" + event.InvolvedObject.Kind + "/" + event.InvolvedObject.Name + "/" + event.Reason
-		if seen[key] {
+		involved := event.InvolvedObject
+		object := event.Namespace + "/" + involved.Kind + "/" + involved.Name
+		if seen[object+"/"+event.Reason] {
 			continue
 		}
-		seen[key] = true
-		object := event.Metadata.Namespace + "/" + event.InvolvedObject.Kind + "/" + event.InvolvedObject.Name
+		seen[object+"/"+event.Reason] = true
 		if _, checked := exists[object]; !checked {
-			exists[object] = c.exists(ctx, event.InvolvedObject.Kind, event.InvolvedObject.Name, event.Metadata.Namespace)
+			exists[object] = c.exists(ctx, involved.Kind, involved.Name, event.Namespace)
 		}
 		if !exists[object] {
 			continue
@@ -332,17 +267,27 @@ func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string
 			message = strings.ToValidUTF8(message[:eventMessageBytes], "") + "…"
 		}
 		observations = append(observations, fmt.Sprintf("Warning event on %s %s/%s: %s: %s",
-			event.InvolvedObject.Kind, event.Metadata.Namespace, event.InvolvedObject.Name, event.Reason, message))
+			involved.Kind, event.Namespace, involved.Name, event.Reason, message))
 	}
 	return observations
+}
+
+// lastSeen is when an event last happened; which field holds it depends on
+// the API version that recorded the event.
+func lastSeen(event corev1.Event) time.Time {
+	switch {
+	case event.Series != nil && !event.Series.LastObservedTime.IsZero():
+		return event.Series.LastObservedTime.Time
+	case !event.LastTimestamp.IsZero():
+		return event.LastTimestamp.Time
+	default:
+		return event.EventTime.Time
+	}
 }
 
 // exists reports whether an object can still be read. Only a NotFound answer
 // counts as gone: an object the check cannot read is kept.
 func (c *finishCheck) exists(ctx context.Context, kind, name, namespace string) bool {
-	result, err := c.shell.Exec(ctx, command.Spec{Program: "bash", Args: []string{"-lc", "kubectl get " + kind + " " + name + " -n " + namespace + " -o name"}})
-	if err != nil || result.ExitCode == 0 {
-		return true
-	}
-	return !strings.Contains(result.Stderr, "NotFound")
+	output, ok := c.kubectl(ctx, "get", kind, name, "-n", namespace, "-o", "name")
+	return ok || !strings.Contains(string(output), "NotFound")
 }

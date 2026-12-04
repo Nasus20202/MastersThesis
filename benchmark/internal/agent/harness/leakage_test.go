@@ -9,10 +9,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// The mechanisms must not read scenario, validation or grading data (#34).
-// They see the cluster only through the agent's own sandbox, so the package
-// must not depend, even indirectly, on the packages that load that data.
-func TestHarnessDoesNotDependOnScenarioOrGradingPackages(t *testing.T) {
+// The mechanisms may tell the model only what it could see itself in the
+// cluster, never the scenario's fault, its validation checks or its grading
+// (#34). The simplest way to guarantee that is that this package cannot load
+// those files at all: it must not import, even through another package, the
+// packages that read scenarios, run validation or store results. This test
+// lists every package the harness is built from and fails if one of them is
+// such a package.
+func TestHarnessCannotReachScenarioValidationOrGradingCode(t *testing.T) {
 	output, err := exec.CommandContext(t.Context(), "go", "list", "-deps", ".").Output()
 	require.NoError(t, err)
 	for _, dependency := range strings.Fields(string(output)) {

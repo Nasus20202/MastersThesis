@@ -211,3 +211,18 @@ type baselineTestExecutor struct{}
 func (baselineTestExecutor) Exec(context.Context, command.Spec) (command.Result, error) {
 	return command.Result{}, nil
 }
+
+func TestHarnessMechanismsRequireLimitsOfSwitchedOnMechanisms(t *testing.T) {
+	values := benchmarkconfig.HarnessAgentConfig{Mechanisms: benchmarkconfig.HarnessMechanismsConfig{LoopNotice: true}}
+	_, err := harnessMechanisms(values)
+	require.EqualError(t, err, "agents.harness.limits.loop_notice_repeats must be at least 1")
+
+	values.Limits.LoopNoticeRepeats = 3
+	mechanisms, err := harnessMechanisms(values)
+	require.NoError(t, err)
+	assert.True(t, mechanisms.LoopNotice)
+	assert.Equal(t, 3, mechanisms.LoopRepeats)
+
+	_, err = harnessMechanisms(benchmarkconfig.HarnessAgentConfig{})
+	require.NoError(t, err, "the ablation needs no limits")
+}
