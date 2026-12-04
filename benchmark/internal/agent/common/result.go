@@ -61,6 +61,9 @@ type Result struct {
 	// recorded conversation: Messages[:PrefixMessages] are that recording.
 	ContinuedFrom  string `json:"continued_from,omitempty"`
 	PrefixMessages int    `json:"prefix_messages,omitempty"`
+	// Harness records the mechanism firings of the Harness condition; other
+	// conditions omit it.
+	Harness *MechanismEvidence `json:"harness,omitempty"`
 }
 
 // Prefix is a recorded conversation a run continues: the messages up to the

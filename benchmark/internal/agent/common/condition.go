@@ -20,11 +20,23 @@ type Condition struct {
 // NewCondition builds a condition. A blank systemPrompt sends only the user
 // message; a nil formatTask sends the task unchanged.
 func NewCondition(name string, client inference.Client, tools []Tool, config Config, systemPrompt string, formatTask func(string) string) (*Condition, error) {
+	condition, err := NewHookedCondition(name, client, tools, config, systemPrompt, Hooks{})
+	if err != nil {
+		return nil, err
+	}
+	condition.formatTask = formatTask
+	return condition, nil
+}
+
+// NewHookedCondition builds a condition whose loop runs hooks; it sends the
+// task unchanged.
+func NewHookedCondition(name string, client inference.Client, tools []Tool, config Config, systemPrompt string, hooks Hooks) (*Condition, error) {
 	loop, err := NewLoop(client, tools, config)
 	if err != nil {
 		return nil, err
 	}
-	return &Condition{name: name, loop: loop, systemPrompt: systemPrompt, formatTask: formatTask}, nil
+	loop.hooks = hooks
+	return &Condition{name: name, loop: loop, systemPrompt: systemPrompt}, nil
 }
 
 // Continue carries on from a recorded conversation that already holds the

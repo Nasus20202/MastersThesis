@@ -85,7 +85,7 @@ func TestPromptIsFrozenSkillPromptWithSearchParagraph(t *testing.T) {
 
 func TestRunOffersSkillAndSearchTools(t *testing.T) {
 	client := &testClient{}
-	agent, err := New(client, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1, FileTools: true}, "", nil, testSearch(t))
+	agent, err := New(client, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1, FileTools: true}, "", nil, testSearch(t), Mechanisms{})
 	require.NoError(t, err)
 
 	result, err := agent.Run(context.Background(), "Restore the application.")
@@ -105,6 +105,6 @@ func TestRunOffersSkillAndSearchTools(t *testing.T) {
 }
 
 func TestNewRequiresSearch(t *testing.T) {
-	_, err := New(&testClient{}, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1}, "", nil, nil)
+	_, err := New(&testClient{}, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1}, "", nil, nil, Mechanisms{})
 	assert.ErrorContains(t, err, "search index is required")
 }
