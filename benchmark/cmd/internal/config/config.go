@@ -95,12 +95,11 @@ type HarnessMechanismsConfig struct {
 
 // HarnessLimitsConfig holds the numeric settings of the mechanisms (D-067).
 type HarnessLimitsConfig struct {
-	CheckMaxFirings         int `yaml:"check_max_firings,omitempty"`
-	CheckMaxBytes           int `yaml:"check_max_bytes,omitempty"`
-	CheckMinAgeSeconds      int `yaml:"check_min_age_seconds,omitempty"`
-	CheckEventWindowSeconds int `yaml:"check_event_window_seconds,omitempty"`
-	CheckTimeoutSeconds     int `yaml:"check_timeout_seconds,omitempty"`
-	LoopNoticeRepeats       int `yaml:"loop_notice_repeats,omitempty"`
+	CheckMaxFirings     int `yaml:"check_max_firings,omitempty"`
+	CheckMaxBytes       int `yaml:"check_max_bytes,omitempty"`
+	CheckMinAgeSeconds  int `yaml:"check_min_age_seconds,omitempty"`
+	CheckTimeoutSeconds int `yaml:"check_timeout_seconds,omitempty"`
+	LoopNoticeRepeats   int `yaml:"loop_notice_repeats,omitempty"`
 }
 
 type SkillAgentConfig struct {

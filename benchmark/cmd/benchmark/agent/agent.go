@@ -197,11 +197,10 @@ func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.
 		CheckBeforeFinishing: on.CheckBeforeFinishing,
 		LoopNotice:           on.LoopNotice,
 		Check: harnessagent.CheckLimits{
-			MaxFirings:  limits.CheckMaxFirings,
-			MaxBytes:    limits.CheckMaxBytes,
-			MinAge:      time.Duration(limits.CheckMinAgeSeconds) * time.Second,
-			EventWindow: time.Duration(limits.CheckEventWindowSeconds) * time.Second,
-			Timeout:     time.Duration(limits.CheckTimeoutSeconds) * time.Second,
+			MaxFirings: limits.CheckMaxFirings,
+			MaxBytes:   limits.CheckMaxBytes,
+			MinAge:     time.Duration(limits.CheckMinAgeSeconds) * time.Second,
+			Timeout:    time.Duration(limits.CheckTimeoutSeconds) * time.Second,
 		},
 		LoopRepeats: limits.LoopNoticeRepeats,
 	}
@@ -210,7 +209,6 @@ func harnessMechanisms(values benchmarkconfig.HarnessAgentConfig) (harnessagent.
 		required["check_max_firings"] = limits.CheckMaxFirings
 		required["check_max_bytes"] = limits.CheckMaxBytes
 		required["check_min_age_seconds"] = limits.CheckMinAgeSeconds
-		required["check_event_window_seconds"] = limits.CheckEventWindowSeconds
 		required["check_timeout_seconds"] = limits.CheckTimeoutSeconds
 	}
 	if on.LoopNotice {

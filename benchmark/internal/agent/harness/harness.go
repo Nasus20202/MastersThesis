@@ -81,7 +81,7 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 		}
 	}
 	if mechanisms.CheckBeforeFinishing {
-		check := &finishCheck{shell: shell, recorder: recorder, limits: mechanisms.Check, now: time.Now}
+		check := &finishCheck{shell: shell, recorder: recorder, limits: mechanisms.Check, start: time.Now(), now: time.Now}
 		hooks.BeforeStop = func(ctx context.Context) string {
 			text := check.run(ctx)
 			if text != "" && loop != nil {

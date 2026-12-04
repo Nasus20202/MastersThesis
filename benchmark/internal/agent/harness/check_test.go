@@ -13,6 +13,10 @@ import (
 
 var checkNow = time.Date(2026, 12, 4, 12, 0, 0, 0, time.UTC)
 
+// checkStart is when the attempt started: 11:55 to the second, as events
+// record it.
+var checkStart = time.Date(2026, 12, 4, 11, 55, 0, 400, time.UTC)
+
 // clusterShell answers the check's kubectl queries with fixed JSON per
 // resource; a missing resource fails like a refused query.
 type clusterShell struct {
@@ -52,11 +56,11 @@ func healthyCluster() map[string]string {
 
 func newCheck(shell common.Shell) (*finishCheck, *common.Recorder) {
 	recorder := common.NewRecorder(checkMechanism)
-	return &finishCheck{shell: shell, recorder: recorder, limits: testCheckLimits, now: func() time.Time { return checkNow }}, recorder
+	return &finishCheck{shell: shell, recorder: recorder, limits: testCheckLimits, start: checkStart, now: func() time.Time { return checkNow }}, recorder
 }
 
 // testCheckLimits are the limits of the frozen spec (D-067), as in config.yaml.
-var testCheckLimits = CheckLimits{MaxFirings: 2, MaxBytes: 2048, MinAge: time.Minute, EventWindow: 5 * time.Minute, Timeout: 30 * time.Second}
+var testCheckLimits = CheckLimits{MaxFirings: 2, MaxBytes: 2048, MinAge: time.Minute, Timeout: 30 * time.Second}
 
 func TestCheckIsSilentOnAHealthyCluster(t *testing.T) {
 	shell := &clusterShell{lists: healthyCluster()}
@@ -87,7 +91,8 @@ func TestCheckListsUnreadyStateAsFacts(t *testing.T) {
 		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"app-2"},"reason":"FailedScheduling","message":"repeat","lastTimestamp":"2026-12-04T11:59:00Z"},
 		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"gone"},"reason":"BackOff","message":"old","lastTimestamp":"2026-12-04T11:40:00Z"},
 		{"metadata":{"namespace":"default"},"involvedObject":{"kind":"Pod","name":"app-old"},"reason":"Failed","message":"replaced","lastTimestamp":"2026-12-04T11:59:00Z"},
-		{"metadata":{"namespace":"kube-system"},"involvedObject":{"kind":"Pod","name":"x"},"reason":"BackOff","message":"system","lastTimestamp":"2026-12-04T11:59:00Z"}]}`
+		{"metadata":{"namespace":"kube-system"},"involvedObject":{"kind":"Node","name":"node"},"reason":"FailedScheduling","message":"boot","lastTimestamp":"2026-12-04T11:54:59Z"},
+		{"metadata":{"namespace":"kube-system"},"involvedObject":{"kind":"Pod","name":"coredns-1"},"reason":"BackOff","message":"since start","lastTimestamp":"2026-12-04T11:55:00Z"}]}`
 	check, recorder := newCheck(&clusterShell{lists: lists, missing: []string{"Pod app-old"}})
 
 	text := check.run(context.Background())
@@ -101,6 +106,7 @@ func TestCheckListsUnreadyStateAsFacts(t *testing.T) {
 - Job default/report failed (DeadlineExceeded)
 - PersistentVolumeClaim default/data is Pending
 - Warning event on Pod default/app-2: FailedScheduling: 0/1 nodes are available
+- Warning event on Pod kube-system/coredns-1: BackOff: since start
 Decide whether these belong to your task; continue if they do.`, text)
 	assert.Equal(t, []common.Firing{{Mechanism: checkMechanism, Text: text}}, recorder.Firings())
 }

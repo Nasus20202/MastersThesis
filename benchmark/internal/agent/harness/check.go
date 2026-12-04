@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -29,27 +28,19 @@ const (
 	eventMessageBytes = 160
 )
 
-// systemNamespaces hold the cluster's own components. The check reads every
-// namespace, but leaves out their Warning events: the cluster's boot leaves
-// some there in the first minutes of every attempt.
-var systemNamespaces = []string{
-	"kube-system", "kube-public", "kube-node-lease", "local-path-storage",
-	"calico-system", "calico-apiserver", "tigera-operator",
-}
-
 // CheckLimits bound the check before finishing.
 type CheckLimits struct {
-	MaxFirings  int           // per attempt
-	MaxBytes    int           // of one message
-	MinAge      time.Duration // before a Pending or unready Pod is reported
-	EventWindow time.Duration // how far back Warning events are read
-	Timeout     time.Duration // for all queries of one check
+	MaxFirings int           // per attempt
+	MaxBytes   int           // of one message
+	MinAge     time.Duration // before a Pending or unready Pod is reported
+	Timeout    time.Duration // for all queries of one check
 }
 
 type finishCheck struct {
 	shell    common.Shell
 	recorder *common.Recorder
 	limits   CheckLimits
+	start    time.Time // of the attempt; older Warning events are left out
 	now      func() time.Time
 	firings  int
 }
@@ -139,7 +130,7 @@ func (c *finishCheck) observe(ctx context.Context) []string {
 			}
 		}
 	}
-	observations = append(observations, c.warningEvents(ctx, now)...)
+	observations = append(observations, c.warningEvents(ctx)...)
 	return observations
 }
 
@@ -232,9 +223,11 @@ func jobObservation(job batchv1.Job) string {
 	return ""
 }
 
-// warningEvents lists recent Warning events outside the system namespaces,
-// once per object and reason, whose object still exists.
-func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string {
+// warningEvents lists the Warning events that happened since the attempt
+// started, once per object and reason, whose object still exists. Events of
+// the cluster's boot and of the scenario's setup are older and left out; a
+// fault that keeps recurring is reported, since each repeat renews its time.
+func (c *finishCheck) warningEvents(ctx context.Context) []string {
 	var events corev1.EventList
 	output, ok := c.kubectl(ctx, "get", "events", "--all-namespaces", "--field-selector", "type=Warning", "-o", "json")
 	if !ok || json.Unmarshal(output, &events) != nil {
@@ -244,10 +237,8 @@ func (c *finishCheck) warningEvents(ctx context.Context, now time.Time) []string
 	exists := map[string]bool{}
 	var observations []string
 	for _, event := range events.Items {
-		if slices.Contains(systemNamespaces, event.Namespace) {
-			continue
-		}
-		if last := lastSeen(event); last.IsZero() || now.Sub(last) > c.limits.EventWindow {
+		// Event times have whole seconds, so the start is cut to its second.
+		if last := lastSeen(event); last.IsZero() || last.Before(c.start.Truncate(time.Second)) {
 			continue
 		}
 		involved := event.InvolvedObject
