@@ -116,7 +116,7 @@ help:
 		'make registry-start' 'Start the pull-through image registry used by benchmark clusters.' \
 		'make registry-stop' 'Stop the pull-through image registry.' \
 		'make docker-cleanup' 'Remove benchmark Kind clusters, sandbox and setup containers.' \
-		'make build' 'Build the benchmark, browser, retrieval and analyze executables.' \
+		'make build' 'Build the benchmark, browser, retrieval and analyze executables and the kubectl guard.' \
 		'make browser' 'Browse benchmark run history in a terminal UI.' \
 		'make benchmark' 'Run the default benchmark scenario.' \
 		'make benchmark-list' 'Print the scenario files selected by SCENARIO and TAG.' \
@@ -219,7 +219,7 @@ registry-stop:
 docker-cleanup:
 	./scripts/docker-cleanup.sh
 
-build:
+build: benchmark-guard
 	cd $(BENCHMARK_DIR) && $(GO) build -o benchmark ./cmd/benchmark
 	cd $(BENCHMARK_DIR) && $(GO) build -o browser ./cmd/browser
 	cd $(BENCHMARK_DIR) && $(GO) build -o retrieval ./cmd/retrieval
