@@ -73,21 +73,18 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 		return nil, err
 	}
 	recorder := common.NewRecorder(mechanisms.names()...)
-	sandboxShell := shell
-	guarded := mechanisms.PatchSyntaxCheck || mechanisms.ServerDryRun
-	if guarded {
-		sandboxShell = &guardedShell{Shell: shell, patchCheck: mechanisms.PatchSyntaxCheck, dryRun: mechanisms.ServerDryRun}
-	}
-	tools, err := common.NewSandboxTools(sandboxShell, config)
+	tools, err := common.NewSandboxTools(shell, config)
 	if err != nil {
 		return nil, err
 	}
-	if guarded {
-		for index, tool := range tools {
-			if tool.Definition().Name == common.BashToolName {
-				tools[index] = guardTool{Tool: tool, recorder: recorder}
-			}
+	if mechanisms.PatchSyntaxCheck || mechanisms.ServerDryRun {
+		guarded := &guardedShell{Shell: shell, patchCheck: mechanisms.PatchSyntaxCheck, dryRun: mechanisms.ServerDryRun}
+		// Only the bash tool runs through the guard; the file tools do not.
+		bash, err := common.NewSandboxTools(guarded, common.Config{MaxOutputBytes: config.MaxOutputBytes})
+		if err != nil {
+			return nil, err
 		}
+		tools[0] = guardTool{Tool: bash[0], recorder: recorder} // bash comes first
 	}
 	tools = append(tools, skill.Tools(files)...)
 	tools = append(tools, rag.SearchTool(search))

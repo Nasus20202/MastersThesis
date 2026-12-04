@@ -2,7 +2,6 @@ package harness
 
 import (
 	"context"
-	"strings"
 	"testing"
 
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
@@ -24,23 +23,15 @@ func (s *recordingShell) Exec(_ context.Context, spec command.Spec) (command.Res
 	return s.result, nil
 }
 
-func TestGuardedShellPrefixesOnlyBashCommands(t *testing.T) {
+func TestGuardedShellPrefixesTheScript(t *testing.T) {
 	inner := &recordingShell{}
 	shell := &guardedShell{Shell: inner, patchCheck: true, dryRun: true}
-	ctx := context.Background()
 
-	_, err := shell.Exec(ctx, command.Spec{Program: "bash", Args: []string{"-lc", "kubectl get pods"}})
-	require.NoError(t, err)
-	_, err = shell.Exec(ctx, command.Spec{Program: "bash", Args: []string{"-lc", "kubectl apply -f x.yaml"}})
-	require.NoError(t, err)
-	_, err = shell.Exec(ctx, command.Spec{Program: "cat", Args: []string{"--", "x.yaml"}})
+	_, err := shell.Exec(context.Background(), command.Spec{Program: "bash", Args: []string{"-lc", "kubectl get pods"}})
 	require.NoError(t, err)
 
-	require.Len(t, inner.specs, 3, "two guarded commands, one passed through")
-	assert.Equal(t, "-lc", inner.specs[0].Args[0])
-	assert.Equal(t, "export PATH=/opt/harness/bin:$PATH HARNESS_PATCH_CHECK=1 HARNESS_DRY_RUN=1\nkubectl get pods", inner.specs[0].Args[1])
-	assert.True(t, strings.HasSuffix(inner.specs[1].Args[1], "\nkubectl apply -f x.yaml"))
-	assert.Equal(t, command.Spec{Program: "cat", Args: []string{"--", "x.yaml"}}, inner.specs[2])
+	require.Len(t, inner.specs, 1)
+	assert.Equal(t, []string{"-lc", "export PATH=/opt/harness/bin:$PATH HARNESS_PATCH_CHECK=1 HARNESS_DRY_RUN=1\nkubectl get pods"}, inner.specs[0].Args)
 }
 
 func TestGuardToolRecordsAndRemovesMarkers(t *testing.T) {

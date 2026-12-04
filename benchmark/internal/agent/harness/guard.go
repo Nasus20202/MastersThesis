@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/agent/common"
@@ -11,12 +12,9 @@ import (
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 )
 
-// Mechanisms B and C act on kubectl inside the sandbox: the kubectl-guard
-// program (package kubectlguard) is mounted at GuardPath, and the Harness's
-// bash commands put its directory first on PATH. Every program the command
-// starts, xargs included, then reaches the guard instead of kubectl. Other
-// commands, such as the file tools and the check before finishing, reach the
-// real kubectl.
+// Mechanisms B and C: the bash tool's commands put the kubectl-guard program
+// (package kubectlguard), mounted at GuardPath, first on PATH, so every kubectl
+// they start reaches the guard.
 const (
 	patchCheckMechanism = kubectlguard.PatchSyntaxCheck
 	dryRunMechanism     = kubectlguard.ServerDryRun
@@ -24,8 +22,8 @@ const (
 	GuardPath = "/opt/harness/bin/kubectl"
 )
 
-// guardedShell runs the agent's bash commands with the guard in front of
-// kubectl.
+// guardedShell prefixes the script of each command, the last argument of
+// `bash -lc`, with the guard's PATH and switches.
 type guardedShell struct {
 	common.Shell
 	patchCheck bool
@@ -33,9 +31,6 @@ type guardedShell struct {
 }
 
 func (s *guardedShell) Exec(ctx context.Context, spec command.Spec) (command.Result, error) {
-	if spec.Program != "bash" || len(spec.Args) != 2 || spec.Args[0] != "-lc" {
-		return s.Shell.Exec(ctx, spec)
-	}
 	prefix := "export PATH=" + path.Dir(GuardPath) + ":$PATH"
 	if s.patchCheck {
 		prefix += " HARNESS_PATCH_CHECK=1"
@@ -44,12 +39,12 @@ func (s *guardedShell) Exec(ctx context.Context, spec command.Spec) (command.Res
 		prefix += " HARNESS_DRY_RUN=1"
 	}
 	guarded := spec
-	guarded.Args = []string{"-lc", prefix + "\n" + spec.Args[1]}
+	guarded.Args = slices.Clone(spec.Args)
+	guarded.Args[len(guarded.Args)-1] = prefix + "\n" + spec.Args[len(spec.Args)-1]
 	return s.Shell.Exec(ctx, guarded)
 }
 
-// guardTool records the guard's firings from the bash result and removes the
-// marker lines before the model sees it.
+// guardTool records the guard's firings and removes their markers.
 type guardTool struct {
 	common.Tool
 	recorder *common.Recorder
