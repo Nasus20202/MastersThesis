@@ -220,10 +220,10 @@ docker-cleanup:
 	./scripts/docker-cleanup.sh
 
 build: benchmark-guard
-	cd $(BENCHMARK_DIR) && $(GO) build -o benchmark ./cmd/benchmark
-	cd $(BENCHMARK_DIR) && $(GO) build -o browser ./cmd/browser
-	cd $(BENCHMARK_DIR) && $(GO) build -o retrieval ./cmd/retrieval
-	cd $(BENCHMARK_DIR) && $(GO) build -o analyze ./cmd/analyze
+	cd $(BENCHMARK_DIR) && $(GO) build -o bin/benchmark ./cmd/benchmark
+	cd $(BENCHMARK_DIR) && $(GO) build -o bin/browser ./cmd/browser
+	cd $(BENCHMARK_DIR) && $(GO) build -o bin/retrieval ./cmd/retrieval
+	cd $(BENCHMARK_DIR) && $(GO) build -o bin/analyze ./cmd/analyze
 
 browser:
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/browser --results $(BROWSER_RESULTS) --scenarios $(BROWSER_SCENARIOS)
