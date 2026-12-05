@@ -41,11 +41,12 @@ def llama_image(tag: str) -> modal.Image:
         modal.Image.from_registry(tag, add_python="3.14")
         .entrypoint([])
         .uv_sync(str(LOCAL_ROOT / "inference"), uv_version=os.environ["INFERENCE_UV_VERSION"])
-        .add_local_python_source("inference")
     )
-    # Copied, not mounted: serve.sh edits the preset.
+    # Copied, not mounted: serve.sh edits the preset. Modal refuses a copy
+    # after a mount, so the copies come first.
     for file in ["inference/serve.sh", "inference/models-preset.ini"]:
         image = image.add_local_file(LOCAL_ROOT / file, str(REPOSITORY / file), copy=True)
+    image = image.add_local_python_source("inference")
     for file in ["benchmark/config.env", "benchmark/retrieval.env"]:
         image = image.add_local_file(LOCAL_ROOT / file, str(REPOSITORY / file))
     return image.add_local_dir(
@@ -59,16 +60,20 @@ keys = modal.Secret.from_dict(
 )
 model_volume = modal.Volume.from_name("benchmark-models", create_if_missing=True)
 embedding_volume = modal.Volume.from_name("benchmark-embedding-model", create_if_missing=True)
-environment = SETTINGS | {
-    key: os.environ[key]
-    for key in [
-        "INFERENCE_APP",
-        "INFERENCE_GPU",
-        "INFERENCE_CUDA_IMAGE",
-        "INFERENCE_CPU_IMAGE",
-        "INFERENCE_UV_VERSION",
-    ]
-}
+environment = (
+    SETTINGS
+    | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY)}
+    | {
+        key: os.environ[key]
+        for key in [
+            "INFERENCE_APP",
+            "INFERENCE_GPU",
+            "INFERENCE_CUDA_IMAGE",
+            "INFERENCE_CPU_IMAGE",
+            "INFERENCE_UV_VERSION",
+        ]
+    }
+)
 
 
 def serve(role: str, volume: modal.Volume) -> subprocess.Popen:
