@@ -77,6 +77,8 @@ def start(offer: api.Offer, settings: Settings, llama_api_key: str, hf_token: st
     try:
         server = wait_for_ports(instance_id)
         wait_until_serving(server, llama_api_key, started)
+        log("loading each model once")
+        llama.load_models(server.llama_base_url, llama_api_key, settings.profiles)
     except BaseException:
         # Also on Ctrl-C and on a cancelled workflow (SIGTERM, see __main__).
         log(f"start failed after {(time.monotonic() - started) / 60:.0f} min")

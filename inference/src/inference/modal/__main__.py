@@ -93,6 +93,8 @@ def up(settings: Settings, server_json: str) -> None:
         log(f"deployed: chat {chat}, embedding {embedding}")
         log("waiting for the containers, the model downloads and the servers")
         wait_until_serving(chat, embedding, llama_api_key, started, settings.app)
+        log("loading each model once")
+        llama.load_models(chat, llama_api_key, settings.profiles)
     except BaseException:
         log(f"start failed after {(time.monotonic() - started) / 60:.0f} min")
         down(settings.app)

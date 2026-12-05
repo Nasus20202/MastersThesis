@@ -42,7 +42,10 @@ def server():
                 self.end_headers()
                 return
             body = json.dumps({"build_info": "b10964-abc"}).encode()
-            self.send_response(200 if self.path in ["/health", "/props"] else 404)
+            status = 200 if self.path.split("?")[0] in ["/health", "/props"] else 404
+            if "too-big" in self.path:  # the router's answer to a failed load
+                status, body = 500, b'{"error":{"message":"model name=too-big failed to load"}}'
+            self.send_response(status)
             self.end_headers()
             self.wfile.write(body)
 
@@ -66,6 +69,18 @@ def test_an_unreachable_server_is_not_healthy():
 
 def test_the_build_is_what_the_server_reports(server):
     assert llama.build(server, "key") == "b10964-abc"
+
+
+def test_each_profile_model_is_loaded_and_a_failed_load_is_an_error(server, tmp_path, monkeypatch):
+    profiles = tmp_path / "benchmark/model-profiles"
+    profiles.mkdir(parents=True)
+    (profiles / "fits.env").write_text("LLAMA_MODEL_NAME=fits\n")
+    (profiles / "big.env").write_text("# a model\nLLAMA_MODEL_NAME=too-big\n")
+    monkeypatch.setattr(llama, "REPOSITORY_ROOT", tmp_path)
+
+    llama.load_models(server, "key", "fits")
+    with pytest.raises(RuntimeError, match="too-big did not load: .*failed to load"):
+        llama.load_models(server, "key", "fits,big")
 
 
 def test_the_uv_version_is_the_running_release():

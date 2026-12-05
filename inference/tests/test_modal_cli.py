@@ -48,6 +48,7 @@ def deployment(monkeypatch, modal_env):
 
     monkeypatch.setattr(modal.Server, "from_name", lambda app, name: FakeServer(name))
     failures = FakeDict()
+    monkeypatch.setattr(llama, "load_models", lambda *_: None)
     monkeypatch.setattr(modal.Dict, "from_name", lambda name, **_: failures)
     monkeypatch.setattr(cli, "down", lambda name: stopped.append(name) or f"stopped app {name}")
     monkeypatch.setattr(llama, "uv_version", lambda: "0.13.12")
@@ -160,6 +161,17 @@ def test_up_stops_the_app_as_soon_as_a_container_reports_a_failed_start(
     monkeypatch.setattr(llama, "healthy", lambda *_: False)
 
     with pytest.raises(RuntimeError, match="Permission denied"):
+        run(monkeypatch, *UP)
+
+    assert stopped == ["benchmark-run-1"]
+
+
+def test_up_stops_the_app_when_a_model_does_not_load(monkeypatch, actions, deployment):
+    _, stopped, _ = deployment
+    monkeypatch.setattr(llama, "healthy", lambda *_: True)
+    monkeypatch.setattr(llama, "load_models", fails(RuntimeError("did not load: out of memory")))
+
+    with pytest.raises(RuntimeError, match="out of memory"):
         run(monkeypatch, *UP)
 
     assert stopped == ["benchmark-run-1"]
