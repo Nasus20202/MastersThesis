@@ -140,6 +140,7 @@ def test_a_started_server_is_destroyed_on_failure_but_returned_when_it_serves(mo
     monkeypatch.setattr(api, "create_instance", lambda *args, **kwargs: 42)
     monkeypatch.setattr(server, "wait_for_ports", lambda _: SERVER)
     monkeypatch.setattr(server, "wait_until_serving", lambda *_: None)
+    monkeypatch.setattr(llama, "load_models", lambda *_: None)
     monkeypatch.setattr(api, "destroy_instance", fails(AssertionError("destroyed")))
 
     assert server.start(OFFER, SETTINGS, llama_api_key="key", hf_token="") == SERVER
