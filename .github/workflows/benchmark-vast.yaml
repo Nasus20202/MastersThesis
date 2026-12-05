@@ -1,0 +1,215 @@
+name: Benchmark on Vast.ai
+
+run-name: >-
+  Benchmark (Vast) · ${{ inputs.model }} · agent=${{ inputs.agent }} · ×${{ inputs.repeat }}${{ inputs.scenario && format(' · {0}', inputs.scenario) || '' }}${{ inputs.tag && format(' [{0}]', inputs.tag) || '' }}${{ inputs.continue_from && ' · continue' || '' }} ·
+  ${{ inputs.gpu }} · ${{ inputs.shards }} shards, ${{ inputs.slots }} slots${{ inputs.instance && format(' · instance {0}', inputs.instance) || '' }}
+
+# Runs the benchmark against a rented Vast.ai GPU (inference/, python -m inference.vast).
+# Without instance it rents one for this run and destroys it afterwards, unless
+# keep is set; with instance it uses that running server, which keeps running.
+# Requires the secrets VAST_API_KEY and LLAMA_API_KEY (the server's Bearer
+# key). HUGGINGFACE_TOKEN, a read-only token, is optional: the model
+# repositories are public, and a token only avoids anonymous rate limits.
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model profile in benchmark/model-profiles; *-lora-* profiles add a LoRA adapter (run them with agent=prompt)
+        type: choice
+        options:
+          - gemma-4-e2b
+          - gemma-4-e4b
+          - qwen35-4b
+          - qwen35-9b
+          - gemma-4-e2b-lora-qwen35-9b-data
+          - gemma-4-e4b-lora-qwen35-9b-data
+          - qwen35-4b-lora-qwen35-9b-data
+          - qwen35-9b-lora-qwen35-9b-data
+          - gemma-4-e2b-lora-deepseek-flash-data
+          - gemma-4-e4b-lora-deepseek-flash-data
+          - qwen35-4b-lora-deepseek-flash-data
+          - qwen35-9b-lora-deepseek-flash-data
+          - gemma-4-e2b-lora-qwen35-9b-truncated
+          - gemma-4-e4b-lora-qwen35-9b-truncated
+          - qwen35-4b-lora-qwen35-9b-truncated
+          - qwen35-9b-lora-qwen35-9b-truncated
+          - gemma-4-e2b-lora-qwen35-9b-continued
+          - gemma-4-e4b-lora-qwen35-9b-continued
+          - qwen35-4b-lora-qwen35-9b-continued
+          - qwen35-9b-lora-qwen35-9b-continued
+        default: gemma-4-e4b
+      scenario:
+        description: SCENARIO paths, space-separated, relative to benchmark/; empty runs the corpus, or the records' scenarios with continue_from
+        default: ""
+      tag:
+        description: TAG selectors, space-separated, e.g. difficulty=hard area=networking
+        default: ""
+      agent:
+        description: AGENT (all, baseline, prompt, skill, rag, harness; comma-separated)
+        default: all
+      repeat:
+        description: REPEAT per scenario and agent
+        type: number
+        default: 1
+      config:
+        description: CONFIG overlay, relative to the repository root
+        default: ""
+      gpu:
+        description: GPU type to rent (Vast's gpu_name), fastest per dollar first; the cheapest verified offer under max_price is taken. All have 24 GB or more and a fast memory bus
+        type: choice
+        options:
+          - RTX 5090
+          - RTX PRO 5000
+          - A100 SXM4
+          - RTX 4090
+          - RTX 3090 Ti
+          - RTX 3090
+          - A100 PCIE
+          - RTX A6000
+          - L40S
+          - RTX 6000Ada
+        default: RTX 5090
+      max_price:
+        description: Highest price to rent at, $/h with storage; the cheapest matching offer is taken, so this is only a ceiling
+        type: number
+        default: 0.65
+      slots:
+        description: Agent slots per model on the server (llama.cpp --parallel), shared by the shards
+        type: number
+        default: 8
+      shards:
+        description: Parallel benchmark jobs, each with its kind clusters
+        type: number
+        default: 4
+      benchmark_parallel:
+        description: BENCHMARK_PARALLEL per shard, the benchmarks in flight (setup and grading run beside the agent stage)
+        type: number
+        default: 2
+      agent_parallel:
+        description: Cap on agents per shard; empty means benchmark_parallel
+        type: number
+      continue_from:
+        description: CONTINUE_FROM recorded attempts to continue, space- or comma-separated, relative to the repository root; empty runs the scenarios normally
+        default: ""
+      instance:
+        description: A running instance to use (started by an earlier run with keep, or python -m inference.vast up); empty rents one for this run
+        default: ""
+      keep:
+        description: Keep a rented instance after the run, for further runs with instance
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  inference-up:
+    name: Start Vast inference
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      llama_base_url: ${{ steps.up.outputs.LLAMA_BASE_URL }}
+      embedding_base_url: ${{ steps.up.outputs.EMBEDDING_BASE_URL }}
+      instance: ${{ steps.up.outputs.VAST_INSTANCE }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          working-directory: inference
+          enable-cache: true
+          cache-dependency-glob: inference/uv.lock
+
+      # Writes the step outputs, the run summary and server-vast.json.
+      - name: Start model
+        id: up
+        env:
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+          LLAMA_API_KEY: ${{ secrets.LLAMA_API_KEY }}
+          HF_TOKEN: ${{ secrets.HUGGINGFACE_TOKEN }}
+          INSTANCE: ${{ inputs.instance }}
+          GPU: ${{ inputs.gpu }}
+          MAX_PRICE: ${{ inputs.max_price }}
+          PROFILE: ${{ inputs.model }}
+          SLOTS: ${{ inputs.slots }}
+        run: |
+          if [[ -n "$INSTANCE" ]]; then
+            uv run --project inference --locked python -m inference.vast use "$INSTANCE" --server-json server-vast.json
+          else
+            uv run --project inference --locked python -m inference.vast up --gpu "$GPU" --max-price "$MAX_PRICE" --profiles "$PROFILE" --slots "$SLOTS" \
+              --commit "$GITHUB_SHA" --label "benchmark-run-$GITHUB_RUN_ID" --server-json server-vast.json
+          fi
+
+      - name: Upload server provenance
+        if: always() && hashFiles('server-vast.json') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: inference-server
+          path: server-vast.json
+          retention-days: 7
+
+  benchmark:
+    name: Benchmark
+    needs: inference-up
+    uses: ./.github/workflows/benchmark-shards.yaml
+    with:
+      model: ${{ inputs.model }}
+      scenario: ${{ inputs.scenario }}
+      tag: ${{ inputs.tag }}
+      agent: ${{ inputs.agent }}
+      repeat: ${{ inputs.repeat }}
+      config: ${{ inputs.config }}
+      benchmark_parallel: ${{ inputs.benchmark_parallel }}
+      agent_parallel: ${{ inputs.agent_parallel || 0 }}
+      shards: ${{ inputs.shards }}
+      continue_from: ${{ inputs.continue_from }}
+      slots: ${{ inputs.slots }}
+      llama_base_url: ${{ needs.inference-up.outputs.llama_base_url }}
+      embedding_base_url: ${{ needs.inference-up.outputs.embedding_base_url }}
+      provider: vast
+    secrets:
+      llama_api_key: ${{ secrets.LLAMA_API_KEY }}
+
+  # A rented instance is billed until destroyed, so this job runs after
+  # failures and cancellations too. keep spares the instance only when the
+  # start and the benchmark succeeded; a reused instance is never destroyed.
+  inference-down:
+    name: Stop Vast inference
+    needs: [inference-up, benchmark]
+    if: ${{ always() && !inputs.instance }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: 0.13.13
+          working-directory: inference
+          enable-cache: true
+          cache-dependency-glob: inference/uv.lock
+
+      # By label, so an instance rented by a cancelled start goes too.
+      - name: Destroy instance
+        env:
+          VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
+          KEEP: ${{ inputs.keep && needs.inference-up.result == 'success' && needs.benchmark.result == 'success' }}
+          INSTANCE: ${{ needs.inference-up.outputs.instance }}
+        run: |
+          if [[ "$KEEP" == true ]]; then
+            message="Vast instance $INSTANCE keeps running and billing. Use it with instance=$INSTANCE; destroy it from inference/ with: uv run python -m inference.vast down $INSTANCE"
+            echo "::warning title=Instance kept::$message"
+            printf '## Vast.ai server kept\n\n%s\n' "$message" >>"$GITHUB_STEP_SUMMARY"
+          else
+            uv run --project inference --locked python -m inference.vast down-label "benchmark-run-$GITHUB_RUN_ID"
+          fi

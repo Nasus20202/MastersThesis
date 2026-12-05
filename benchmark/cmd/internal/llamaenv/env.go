@@ -32,6 +32,8 @@ const (
 	envLlamaReasoningBudget = "LLAMA_REASONING_BUDGET"
 	envLlamaHost            = "LLAMA_HOST"
 	envLlamaBaseURL         = "LLAMA_BASE_URL"
+	// Bearer key of a rented server; never recorded with a run.
+	envLlamaAPIKey = "LLAMA_API_KEY" //nolint:gosec // variable name, not a credential
 
 	envEmbeddingModelName  = "EMBEDDING_MODEL_NAME"
 	envEmbeddingPort       = "EMBEDDING_PORT"

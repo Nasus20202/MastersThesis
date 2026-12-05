@@ -3,6 +3,7 @@ NPM ?= npm
 UV ?= uv
 BENCHMARK_DIR := benchmark
 FINETUNE_DIR := finetune
+INFERENCE_DIR := inference
 LLAMA_CONFIG := $(BENCHMARK_DIR)/config.env
 MODEL_PROFILE ?= $(BENCHMARK_DIR)/model-profiles/gemma-4-e4b.env
 CONTINUE_FROM ?=
@@ -49,13 +50,14 @@ endif
 # Local secrets (gitignored), e.g. OPENAI_API_KEY for hosted models.
 -include $(BENCHMARK_DIR)/.env
 
-COMPOSE_FILES := -f $(BENCHMARK_DIR)/docker-compose.yaml -f $(BENCHMARK_DIR)/docker-compose.$(LLAMA_DEVICE).yaml
-COMPOSE := docker compose $(COMPOSE_ENV_FILES) $(COMPOSE_FILES)
+# The llama.cpp servers (inference/) and the registry caches of the kind clusters (benchmark/).
+LLAMA_COMPOSE := docker compose $(COMPOSE_ENV_FILES) -f $(INFERENCE_DIR)/docker-compose.yaml -f $(INFERENCE_DIR)/docker-compose.$(LLAMA_DEVICE).yaml
+REGISTRY_COMPOSE := docker compose -f $(BENCHMARK_DIR)/docker-compose.yaml
 
-export LLAMA_MODEL_REPOSITORY LLAMA_MODEL_REVISION LLAMA_MODEL_FILE LLAMA_MODEL_QUANTIZATION LLAMA_MODEL_SHA256 LLAMA_MODEL_DIR LLAMA_MODEL_NAME
+export LLAMA_MODEL_REPOSITORY LLAMA_MODEL_REVISION LLAMA_MODEL_FILE LLAMA_MODEL_QUANTIZATION LLAMA_MODEL_SHA256 LLAMA_MODEL_NAME
 export LLAMA_MODEL_DRAFT_REPOSITORY LLAMA_MODEL_DRAFT_REVISION LLAMA_MODEL_DRAFT_FILE LLAMA_MODEL_DRAFT_SHA256
-export LLAMA_SPEC_TYPE LLAMA_DRAFT_DIR LLAMA_SPEC_DRAFT_N_MAX
-export LLAMA_ADAPTER_REPOSITORY LLAMA_ADAPTER_REVISION LLAMA_ADAPTER_FILE LLAMA_ADAPTER_SHA256 LLAMA_ADAPTER_DIR HF_TOKEN
+export LLAMA_SPEC_TYPE LLAMA_SPEC_DRAFT_N_MAX
+export LLAMA_ADAPTER_REPOSITORY LLAMA_ADAPTER_REVISION LLAMA_ADAPTER_FILE LLAMA_ADAPTER_SHA256 HF_TOKEN
 export LLAMA_KV_UNIFIED_PER_SLOT LLAMA_GPU_LAYERS LLAMA_VULKAN_DEVICE LLAMA_PARALLEL
 export LLAMA_FLASH_ATTN LLAMA_CACHE_TYPE_K LLAMA_CACHE_TYPE_V LLAMA_HOST LLAMA_PORT
 export LLAMA_PUBLISH_HOST LLAMA_MODELS_MAX LLAMA_CLIENT_HOST
@@ -63,7 +65,7 @@ export INFERENCE_PROVIDER OPENAI_BASE_URL OPENAI_MODEL OPENAI_API_KEY OPENAI_REA
 export LLAMA_REASONING LLAMA_REASONING_BUDGET LLAMA_BASE_URL LLAMA_DEVICE EMBEDDING_BASE_URL
 export CORPUS_REPOSITORY CORPUS_REVISION CORPUS_SUBTREE CORPUS_DIR
 export EMBEDDING_MODEL_REPOSITORY EMBEDDING_MODEL_REVISION EMBEDDING_MODEL_FILE EMBEDDING_MODEL_QUANTIZATION
-export EMBEDDING_MODEL_SHA256 EMBEDDING_MODEL_NAME EMBEDDING_MODEL_DIR EMBEDDING_PORT EMBEDDING_CTX_SIZE
+export EMBEDDING_MODEL_SHA256 EMBEDDING_MODEL_NAME EMBEDDING_PORT EMBEDDING_CTX_SIZE
 
 # FTS5 in github.com/mattn/go-sqlite3 is compiled in only with this tag.
 export GOFLAGS := -tags=sqlite_fts5
@@ -92,12 +94,12 @@ BENCHMARK_EMBEDDING := $(if $(filter all rag harness,$(subst $(comma), ,$(AGENT)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test format format-check lint check download-models llama-start llama-stop llama-logs registry-start registry-stop kind-network docker-cleanup build browser benchmark benchmark-validate check-corpus benchmark-go-lint finetune-test finetune-lint finetune-format finetune-format-check corpus-download embedding-start embedding-stop retrieval-index retrieval-queries retrieval-evaluate retrieval-search analyze-runs benchmark-list benchmark-merge benchmark-guard
+.PHONY: help test format format-check lint check download-models llama-start llama-stop llama-logs registry-start registry-stop kind-network docker-cleanup build browser benchmark benchmark-validate check-corpus benchmark-go-lint finetune-test finetune-lint finetune-format finetune-format-check inference-test inference-lint inference-format inference-format-check corpus-download embedding-start embedding-stop retrieval-index retrieval-queries retrieval-evaluate retrieval-search analyze-runs benchmark-list benchmark-merge benchmark-guard
 
 help:
 	@printf '%s\n' 'Available commands:'
 	@printf '  %-28s %s\n' \
-		'make test' 'Run the benchmark Go tests and the finetune Python tests.' \
+		'make test' 'Run the benchmark Go tests and the finetune and inference Python tests.' \
 		'make format' 'Format Go, Python, Markdown, YAML, JSON, and other supported files.' \
 		'make lint' 'Run Go vet, golangci-lint, ruff and Renovate validation.' \
 		'make check' 'Run test, lint, format and corpus checks.' \
@@ -152,45 +154,49 @@ help:
 test:
 	$(MAKE) benchmark-go-test
 	$(MAKE) finetune-test
+	$(MAKE) inference-test
 
 format:
 	$(MAKE) benchmark-go-format
 	$(MAKE) finetune-format
+	$(MAKE) inference-format
 	$(MAKE) prettier
 
 format-check:
 	$(MAKE) benchmark-go-format-check
 	$(MAKE) finetune-format-check
+	$(MAKE) inference-format-check
 	$(MAKE) prettier-check
 
 lint:
 	$(MAKE) benchmark-go-vet
 	$(MAKE) benchmark-go-lint
 	$(MAKE) finetune-lint
+	$(MAKE) inference-lint
 	$(MAKE) renovate-check
 
 check: test lint format-check check-corpus
 
 download-models:
-	./scripts/download-models.sh
+	cd $(INFERENCE_DIR) && $(UV) run --locked python -m inference.models --profiles $(basename $(notdir $(MODEL_PROFILE))) --embedding
 
 llama-start: kind-network
-	$(COMPOSE) up --detach --wait llama-server
+	$(LLAMA_COMPOSE) up --detach --wait llama-server
 
 llama-stop:
-	$(COMPOSE) stop llama-server
+	$(LLAMA_COMPOSE) stop llama-server
 
 llama-logs:
-	$(COMPOSE) logs --follow llama-server
+	$(LLAMA_COMPOSE) logs --follow llama-server
 
 corpus-download:
 	./scripts/download-corpus.sh
 
 embedding-start:
-	$(COMPOSE) up --detach --wait llama-embedding
+	$(LLAMA_COMPOSE) up --detach --wait llama-embedding
 
 embedding-stop:
-	$(COMPOSE) stop llama-embedding
+	$(LLAMA_COMPOSE) stop llama-embedding
 
 retrieval-index: $(EMBEDDING_START)
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/retrieval build-index $(BENCHMARK_CONFIG_ARGS) --chunking $(CHUNKING)
@@ -211,10 +217,10 @@ kind-network:
 	@docker network create kind >/dev/null 2>&1 || true
 
 registry-start: kind-network
-	$(COMPOSE) up --detach docker-registry-cache quay-registry-cache ghcr-registry-cache
+	$(REGISTRY_COMPOSE) up --detach docker-registry-cache quay-registry-cache ghcr-registry-cache
 
 registry-stop:
-	$(COMPOSE) stop docker-registry-cache quay-registry-cache ghcr-registry-cache
+	$(REGISTRY_COMPOSE) stop docker-registry-cache quay-registry-cache ghcr-registry-cache
 
 docker-cleanup:
 	./scripts/docker-cleanup.sh
@@ -274,6 +280,18 @@ finetune-format:
 
 finetune-format-check:
 	cd $(FINETUNE_DIR) && $(UV) run --locked ruff format --check .
+
+inference-test:
+	cd $(INFERENCE_DIR) && $(UV) run --locked pytest -q
+
+inference-lint:
+	cd $(INFERENCE_DIR) && $(UV) run --locked ruff check .
+
+inference-format:
+	cd $(INFERENCE_DIR) && $(UV) run --locked ruff format . && $(UV) run --locked ruff check --fix .
+
+inference-format-check:
+	cd $(INFERENCE_DIR) && $(UV) run --locked ruff format --check .
 
 prettier:
 	$(NPM) exec --no -- prettier . --write --ignore-unknown

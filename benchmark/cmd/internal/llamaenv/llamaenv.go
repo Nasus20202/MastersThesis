@@ -83,6 +83,7 @@ func newAdapter(baseURL string, metadata inference.Metadata) (llama.Adapter, err
 	client, err := llama.NewClient(llama.Config{
 		BaseURL:  baseURL,
 		Model:    metadata.Model,
+		APIKey:   env(envLlamaAPIKey),
 		Metadata: metadata,
 	})
 	if err != nil {

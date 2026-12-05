@@ -9,7 +9,7 @@
 set -euo pipefail
 
 count="${1:?shard count required}"
-repository_root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+repository_root=$(CDPATH= cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 
 list=$(make -s -C "$repository_root" benchmark-list)
 mapfile -t scenarios <<<"$list"

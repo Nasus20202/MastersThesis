@@ -2,7 +2,7 @@
 
 # Waits until the kis proxy at LLAMA_BASE_URL serves the MODEL_PROFILE model,
 # then writes the session's stats and llama.cpp build to OUTPUT as provenance.
-# Usage: kis-wait.sh OUTPUT.
+# Usage: inference/kis/wait.sh OUTPUT.
 
 set -euo pipefail
 
