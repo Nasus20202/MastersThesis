@@ -12,9 +12,13 @@ built only at deploy, from the local checkout.
 
 import os
 import subprocess
+import time
 from pathlib import Path
 
 import modal
+
+from inference import llama
+from inference.modal import failures_name
 
 APP_NAME = os.environ["INFERENCE_APP"]
 GPU = os.environ["INFERENCE_GPU"]  # Modal GPU type, e.g. "L4"
@@ -61,6 +65,9 @@ keys = modal.Secret.from_dict(
 )
 model_volume = modal.Volume.from_name("benchmark-models", create_if_missing=True)
 embedding_volume = modal.Volume.from_name("benchmark-embedding-model", create_if_missing=True)
+# A container whose start fails writes why here, so that `up` stops the app at
+# once instead of waiting while Modal restarts the container again and again.
+failures = modal.Dict.from_name(failures_name(APP_NAME), create_if_missing=True)
 environment = (
     SETTINGS
     | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY), "INFERENCE_EMBEDDING_GPU": EMBEDDING_GPU or ""}
@@ -77,9 +84,18 @@ environment = (
 )
 
 
-def serve(role: str, volume: modal.Volume) -> subprocess.Popen:
+def serve(role: str, volume: modal.Volume, port: int) -> subprocess.Popen:
     """Downloads the role's models into the volume, keeps them for the next
-    start, and starts the server."""
+    start, starts the server and waits until it answers. A failure is written
+    to failures before it is raised."""
+    try:
+        return start_server(role, volume, port)
+    except BaseException as error:
+        failures.put(role, f"{type(error).__name__}: {error}")
+        raise
+
+
+def start_server(role: str, volume: modal.Volume, port: int) -> subprocess.Popen:
     from inference import models
 
     models.download_all(
@@ -90,7 +106,14 @@ def serve(role: str, volume: modal.Volume) -> subprocess.Popen:
         token=os.environ.get("HF_TOKEN") or None,
     )
     volume.commit()
-    return subprocess.Popen(["./serve.sh", role], cwd=REPOSITORY / "inference")
+    # Through bash: a file copied into the image loses its execute bit.
+    process = subprocess.Popen(["bash", "serve.sh", role], cwd=REPOSITORY / "inference")
+    key = os.environ["LLAMA_API_KEY"]
+    while not llama.healthy(f"http://127.0.0.1:{port}", key):
+        if process.poll() is not None:
+            raise RuntimeError(f"serve.sh {role} exited with code {process.returncode}")
+        time.sleep(5)
+    return process
 
 
 # One container, so every agent shares the GPU's llama.cpp slots.
@@ -109,7 +132,7 @@ def serve(role: str, volume: modal.Volume) -> subprocess.Popen:
 class Chat:
     @modal.enter()
     def start(self) -> None:
-        self.process = serve("chat", model_volume)
+        self.process = serve("chat", model_volume, 8080)
 
     @modal.exit()
     def stop(self) -> None:
@@ -137,7 +160,7 @@ class Chat:
 class Embedding:
     @modal.enter()
     def start(self) -> None:
-        self.process = serve("embedding", embedding_volume)
+        self.process = serve("embedding", embedding_volume, 8081)
 
     @modal.exit()
     def stop(self) -> None:

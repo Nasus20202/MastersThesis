@@ -40,6 +40,14 @@ def test_the_embedding_server_runs_on_cpu_unless_given_a_gpu(modal_env, monkeypa
     assert definition.environment["INFERENCE_EMBEDDING_GPU"] == "T4"
 
 
+class FakeProcess:
+    def __init__(self, exited=None):
+        self.returncode = exited
+
+    def poll(self):
+        return self.returncode
+
+
 class FakeVolume:
     committed = False
 
@@ -48,21 +56,24 @@ class FakeVolume:
 
 
 @pytest.mark.parametrize(
-    ("role", "profiles", "embedding"),
-    [("chat", ["qwen35-9b", "gemma-4-e4b"], False), ("embedding", [], True)],
+    ("role", "port", "profiles", "embedding"),
+    [("chat", 8080, ["qwen35-9b", "gemma-4-e4b"], False), ("embedding", 8081, [], True)],
 )
 def test_a_container_downloads_its_models_keeps_them_and_starts_its_server(
-    definition, monkeypatch, role, profiles, embedding
+    definition, monkeypatch, role, port, profiles, embedding
 ):
-    downloaded, started = {}, []
+    downloaded, started, asked = {}, [], []
     monkeypatch.setattr(models, "download_all", lambda **kwargs: downloaded.update(kwargs))
     monkeypatch.setattr(
-        definition.subprocess, "Popen", lambda args, cwd: started.append((args, cwd))
+        definition.subprocess,
+        "Popen",
+        lambda args, cwd: started.append((args, cwd)) or FakeProcess(),
     )
+    monkeypatch.setattr(definition.llama, "healthy", lambda url, key: asked.append(url) or True)
     monkeypatch.setenv("HF_TOKEN", "hf")
     volume = FakeVolume()
 
-    definition.serve(role, volume)
+    definition.serve(role, volume, port)
 
     assert downloaded == {
         "profiles": profiles,
@@ -72,4 +83,20 @@ def test_a_container_downloads_its_models_keeps_them_and_starts_its_server(
         "token": "hf",
     }
     assert volume.committed
-    assert started == [(["./serve.sh", role], Path("/repository/inference"))]
+    assert started == [(["bash", "serve.sh", role], Path("/repository/inference"))]
+    assert asked == [f"http://127.0.0.1:{port}"]
+
+
+def test_a_server_that_exits_before_answering_reports_the_failure(definition, monkeypatch):
+    reported = {}
+    monkeypatch.setattr(models, "download_all", lambda **kwargs: None)
+    monkeypatch.setattr(definition.subprocess, "Popen", lambda args, cwd: FakeProcess(exited=1))
+    monkeypatch.setattr(definition.llama, "healthy", lambda url, key: False)
+    monkeypatch.setattr(
+        definition.failures, "put", lambda key, value: reported.update({key: value})
+    )
+
+    with pytest.raises(RuntimeError, match="exited with code 1"):
+        definition.serve("chat", FakeVolume(), 8080)
+
+    assert reported == {"chat": "RuntimeError: serve.sh chat exited with code 1"}

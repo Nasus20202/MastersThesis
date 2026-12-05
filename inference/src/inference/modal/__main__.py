@@ -26,6 +26,7 @@ from dataclasses import asdict, dataclass
 import modal
 
 from inference import github, llama
+from inference.modal import failures_name
 
 START_TIMEOUT_SECONDS = 35 * 60
 POLL_SECONDS = 15
@@ -91,7 +92,7 @@ def up(settings: Settings, server_json: str) -> None:
         embedding = modal.Server.from_name(settings.app, "Embedding").get_url()
         log(f"deployed: chat {chat}, embedding {embedding}")
         log("waiting for the containers, the model downloads and the servers")
-        wait_until_serving(chat, embedding, llama_api_key, started)
+        wait_until_serving(chat, embedding, llama_api_key, started, settings.app)
     except BaseException:
         log(f"start failed after {(time.monotonic() - started) / 60:.0f} min")
         down(settings.app)
@@ -134,11 +135,17 @@ def embedding_host(settings: Settings) -> str:
     return settings.embedding_gpu or "2 CPU cores"
 
 
-def wait_until_serving(chat: str, embedding: str, llama_api_key: str, started: float) -> None:
+def wait_until_serving(
+    chat: str, embedding: str, llama_api_key: str, started: float, app_name: str
+) -> None:
     """Waits until both servers answer /health. The requests themselves make
-    Modal start the containers; it answers 503 until they are ready."""
+    Modal start the containers; it answers 503 until they are ready. Fails as
+    soon as a container reports a failed start, which Modal would retry."""
+    failures = modal.Dict.from_name(failures_name(app_name), create_if_missing=True)
     next_report = time.monotonic() + 120
     while not (llama.healthy(chat, llama_api_key) and llama.healthy(embedding, llama_api_key)):
+        if reported := dict(failures.items()):
+            raise RuntimeError(f"a container failed to start: {reported}")
         elapsed = time.monotonic() - started
         if elapsed > START_TIMEOUT_SECONDS:
             minutes = START_TIMEOUT_SECONDS // 60
@@ -151,6 +158,10 @@ def wait_until_serving(chat: str, embedding: str, llama_api_key: str, started: f
 
 def down(app_name: str) -> str:
     """Stops the app; its containers end and nothing more is billed."""
+    try:
+        modal.Dict.objects.delete(failures_name(app_name))
+    except modal.exception.NotFoundError:
+        pass
     try:
         modal.App.lookup(app_name).stop()
     except modal.exception.NotFoundError:
