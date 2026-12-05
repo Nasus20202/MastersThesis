@@ -25,7 +25,19 @@ def test_the_containers_get_the_settings_of_the_deploy(definition):
     assert definition.environment["PROFILES"] == "qwen35-9b,gemma-4-e4b"
     assert definition.environment["LLAMA_PARALLEL"] == "8"
     assert definition.environment["INFERENCE_GPU"] == "L4"
+    assert definition.environment["INFERENCE_EMBEDDING_GPU"] == ""
     assert "LLAMA_API_KEY" not in definition.environment  # a secret, not plain env
+
+
+def test_the_embedding_server_runs_on_cpu_unless_given_a_gpu(modal_env, monkeypatch):
+    sys.modules.pop("inference.modal.app", None)
+    assert importlib.import_module("inference.modal.app").EMBEDDING_GPU is None
+    monkeypatch.setenv("INFERENCE_EMBEDDING_GPU", "T4")
+    sys.modules.pop("inference.modal.app", None)
+    definition = importlib.import_module("inference.modal.app")
+    sys.modules.pop("inference.modal.app", None)
+    assert definition.EMBEDDING_GPU == "T4"
+    assert definition.environment["INFERENCE_EMBEDDING_GPU"] == "T4"
 
 
 class FakeVolume:

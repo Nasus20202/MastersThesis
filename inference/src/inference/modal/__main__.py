@@ -2,6 +2,7 @@
 Run it from inference/ as `uv run python -m inference.modal COMMAND`.
 
   up --gpu L4 --profiles P[,P] --app NAME   deploy the app and wait until both servers answer
+     [--embedding-gpu T4]                    the embedding server on a GPU instead of 2 CPU cores
   down --app NAME                           stop the app and its containers
 
 up prints LLAMA_BASE_URL, EMBEDDING_BASE_URL and MODAL_APP as KEY=VALUE lines
@@ -37,6 +38,9 @@ class Settings:
     profiles: str  # comma-separated model profiles of benchmark/model-profiles
     slots: int  # agents served at once per model (llama.cpp --parallel)
     models_max: int  # models loaded at once (llama.cpp --models-max)
+    # Empty: 2 CPU cores, enough for queries. A GPU builds the retrieval index,
+    # about 80-140 min on the CPU, in minutes.
+    embedding_gpu: str = ""
 
 
 def log(message: str) -> None:
@@ -48,7 +52,9 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     args = parse_args()
     if args.command == "up":
-        settings = Settings(args.app, args.gpu, args.profiles, args.slots, args.models_max)
+        settings = Settings(
+            args.app, args.gpu, args.profiles, args.slots, args.models_max, args.embedding_gpu
+        )
         up(settings, args.server_json)
     elif args.command == "down":
         github.add_summary(f"## Modal server stopped\n\n{down(args.app)}")
@@ -61,6 +67,7 @@ def up(settings: Settings, server_json: str) -> None:
         {
             "INFERENCE_APP": settings.app,
             "INFERENCE_GPU": settings.gpu,
+            "INFERENCE_EMBEDDING_GPU": settings.embedding_gpu,
             "INFERENCE_CUDA_IMAGE": llama.image("cuda"),
             "INFERENCE_CPU_IMAGE": llama.image("cpu"),
             "INFERENCE_REPOSITORY_ROOT": str(llama.REPOSITORY_ROOT),
@@ -72,7 +79,9 @@ def up(settings: Settings, server_json: str) -> None:
     )
     from inference.modal.app import app
 
-    log(f"deploying {settings.app}: chat on {settings.gpu}, embedding on CPU")
+    log(
+        f"deploying {settings.app}: chat on {settings.gpu}, embedding on {embedding_host(settings)}"
+    )
     log(f"profiles {settings.profiles}, {settings.slots} slots per model")
     started = time.monotonic()
     try:
@@ -97,7 +106,7 @@ def up(settings: Settings, server_json: str) -> None:
     record = {
         "provider": "modal",
         "image": llama.image("cuda"),
-        "embedding_image": llama.image("cpu"),
+        "embedding_image": llama.image("cuda" if settings.embedding_gpu else "cpu"),
         "build": llama.build(chat, llama_api_key),
         "settings": asdict(settings),
     }
@@ -109,7 +118,7 @@ def up(settings: Settings, server_json: str) -> None:
             "Modal server",
             [
                 ("App", settings.app),
-                ("GPU", f"{settings.gpu} (chat); 2 CPU cores (embedding)"),
+                ("GPU", f"{settings.gpu} (chat); {embedding_host(settings)} (embedding)"),
                 ("Image", f"`{record['image']}`"),
                 ("llama.cpp", record["build"]),
                 ("Profiles", f"{settings.profiles}, {settings.slots} slots each"),
@@ -119,6 +128,10 @@ def up(settings: Settings, server_json: str) -> None:
     )
     for key, value in outputs.items():
         print(f"{key}={value}")
+
+
+def embedding_host(settings: Settings) -> str:
+    return settings.embedding_gpu or "2 CPU cores"
 
 
 def wait_until_serving(chat: str, embedding: str, llama_api_key: str, started: float) -> None:
@@ -161,6 +174,9 @@ def parse_args() -> argparse.Namespace:
     up.add_argument("--profiles", required=True, help="model profiles, comma-separated")
     up.add_argument("--slots", type=int, default=8, help="agents served at once per model")
     up.add_argument("--models-max", type=int, default=1, help="models loaded at once")
+    up.add_argument(
+        "--embedding-gpu", default="", help="Modal GPU type of the embedding server; empty: CPU"
+    )
     up.add_argument("--app", default="benchmark-inference", help="Modal app name, for down")
     up.add_argument("--server-json", default="modal-server.json", help="provenance file")
 
