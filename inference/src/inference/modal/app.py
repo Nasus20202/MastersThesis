@@ -60,7 +60,7 @@ keys = modal.Secret.from_dict(
 )
 model_volume = modal.Volume.from_name("benchmark-models", create_if_missing=True)
 embedding_volume = modal.Volume.from_name("benchmark-embedding-model", create_if_missing=True)
-environment = SETTINGS | {
+environment = SETTINGS | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY)} | {
     key: os.environ[key]
     for key in [
         "INFERENCE_APP",

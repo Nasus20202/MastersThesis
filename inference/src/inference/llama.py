@@ -2,13 +2,16 @@
 the checks that a server answers, both behind the LLAMA_API_KEY Bearer key."""
 
 import json
+import os
 import re
 import subprocess
 import time
 import urllib.request
 from pathlib import Path
 
-REPOSITORY_ROOT = Path(__file__).parents[3]
+# A Modal container has the package without the repository around it, and
+# gets the repository's path in this variable.
+REPOSITORY_ROOT = Path(os.environ.get("INFERENCE_REPOSITORY_ROOT") or Path(__file__).parents[3])
 
 
 def log(provider: str, message: str) -> None:
