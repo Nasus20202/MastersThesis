@@ -60,16 +60,20 @@ keys = modal.Secret.from_dict(
 )
 model_volume = modal.Volume.from_name("benchmark-models", create_if_missing=True)
 embedding_volume = modal.Volume.from_name("benchmark-embedding-model", create_if_missing=True)
-environment = SETTINGS | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY)} | {
-    key: os.environ[key]
-    for key in [
-        "INFERENCE_APP",
-        "INFERENCE_GPU",
-        "INFERENCE_CUDA_IMAGE",
-        "INFERENCE_CPU_IMAGE",
-        "INFERENCE_UV_VERSION",
-    ]
-}
+environment = (
+    SETTINGS
+    | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY)}
+    | {
+        key: os.environ[key]
+        for key in [
+            "INFERENCE_APP",
+            "INFERENCE_GPU",
+            "INFERENCE_CUDA_IMAGE",
+            "INFERENCE_CPU_IMAGE",
+            "INFERENCE_UV_VERSION",
+        ]
+    }
+)
 
 
 def serve(role: str, volume: modal.Volume) -> subprocess.Popen:
