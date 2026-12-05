@@ -123,3 +123,14 @@ def test_down_stops_the_app_and_tolerates_one_already_gone(monkeypatch, actions)
     assert stopped == [True]
     summary = actions["summary"].read_text()
     assert "stopped app benchmark-run-1" in summary and "no app gone" in summary
+
+
+def test_up_can_put_the_embedding_server_on_a_gpu(monkeypatch, tmp_path, actions, deployment):
+    monkeypatch.setattr(llama, "healthy", lambda *_: True)
+
+    run(monkeypatch, *UP, "--embedding-gpu", "T4", "--server-json", str(tmp_path / "server.json"))
+
+    assert cli.os.environ["INFERENCE_EMBEDDING_GPU"] == "T4"
+    record = json.loads((tmp_path / "server.json").read_text())
+    assert record["embedding_image"] == llama.image("cuda")
+    assert "| GPU | A10 (chat); T4 (embedding) |" in actions["summary"].read_text()

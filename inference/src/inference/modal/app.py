@@ -18,6 +18,7 @@ import modal
 
 APP_NAME = os.environ["INFERENCE_APP"]
 GPU = os.environ["INFERENCE_GPU"]  # Modal GPU type, e.g. "L4"
+EMBEDDING_GPU = os.environ.get("INFERENCE_EMBEDDING_GPU") or None  # None: CPU
 SETTINGS = {
     "PROFILES": os.environ["PROFILES"],
     "LLAMA_PARALLEL": os.environ["LLAMA_PARALLEL"],
@@ -62,7 +63,7 @@ model_volume = modal.Volume.from_name("benchmark-models", create_if_missing=True
 embedding_volume = modal.Volume.from_name("benchmark-embedding-model", create_if_missing=True)
 environment = (
     SETTINGS
-    | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY)}
+    | {"INFERENCE_REPOSITORY_ROOT": str(REPOSITORY), "INFERENCE_EMBEDDING_GPU": EMBEDDING_GPU or ""}
     | {
         key: os.environ[key]
         for key in [
@@ -115,9 +116,13 @@ class Chat:
         self.process.terminate()
 
 
-# EmbeddingGemma 300M embeds a query in milliseconds on two CPU cores.
+# EmbeddingGemma 300M embeds a query in milliseconds on two CPU cores; the
+# retrieval index, built once per provider, needs a GPU.
 @app.server(
-    image=llama_image(os.environ["INFERENCE_CPU_IMAGE"]),
+    image=llama_image(
+        os.environ["INFERENCE_CUDA_IMAGE" if EMBEDDING_GPU else "INFERENCE_CPU_IMAGE"]
+    ),
+    gpu=EMBEDDING_GPU,
     cpu=2.0,
     memory=4096,
     volumes={"/models": embedding_volume},
