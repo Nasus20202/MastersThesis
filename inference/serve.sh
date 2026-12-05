@@ -19,6 +19,8 @@ set -euo pipefail
 role=${1:?chat, embedding or all}
 : "${PROFILES:?}" "${LLAMA_API_KEY:?}" "${LLAMA_PARALLEL:?}" "${LLAMA_MODELS_MAX:?}"
 profiles=${PROFILES//,/ }
+# The image's llama-server finds its libraries only when started from /app.
+export LD_LIBRARY_PATH="/app${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 log() { echo "[serve $(date -u +%H:%M:%S)] $*"; }
 
