@@ -298,8 +298,9 @@ examples.
   first verified check; the truncated Gemma adapters' loss equals the whole ones'.
   The continued adapters model the solutions slightly better on Gemma and
   slightly worse on Qwen3.5, and every variant is again lowest after epoch 1.
-- **Their effect on the agent is not measured yet:** the validation runs of the
-  eight adapters are pending.
+- **Their effect on the agent** is measured in the
+  [stopping-variant validation](../stopping-variant-validation/README.md): no
+  variant replaces its whole-trajectory adapter.
 - **Cost $10.77** ($4.01 truncated, $6.76 continued) on Python 3.14, 12 to 31
   minutes per truncated and 21 to 61 minutes per continued adapter.
 
