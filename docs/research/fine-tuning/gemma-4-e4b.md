@@ -2,8 +2,8 @@
 
 Tables behind the [fine-tuning study](README.md) for Gemma 4 E4B, written by
 `python3 results.py --details`. The study holds the method and the
-analysis; intervals are 95% paired bootstraps over scenarios (10,000
-draws, seed 1).
+analysis; intervals are 95% paired bootstraps over scenarios from the
+benchmark's analyze command.
 
 ## Unseen scenarios
 
@@ -18,9 +18,9 @@ scenario pooled.
 
 | Difference                        |               Macro score |
 | --------------------------------- | ------------------------: |
-| Qwen3.5 9B teacher minus base     | +0.111 (−0.125 to +0.340) |
+| Qwen3.5 9B teacher minus base     | +0.111 (−0.118 to +0.333) |
 | DeepSeek teacher minus base       | +0.045 (−0.083 to +0.167) |
-| DeepSeek minus Qwen3.5 9B teacher | −0.066 (−0.222 to +0.132) |
+| DeepSeek minus Qwen3.5 9B teacher | −0.066 (−0.222 to +0.122) |
 
 Mean score per scenario, full repairs out of attempts in brackets:
 
@@ -45,7 +45,7 @@ nothing changed.
 | ------------------ | ------: | ------------: | -------------: | ------------------------: |
 | Base               |   0.576 |         0.667 |          0.611 | −0.056 (−0.333 to +0.236) |
 | Qwen3.5 9B teacher |   0.611 |         0.722 |          0.778 | +0.056 (−0.056 to +0.167) |
-| DeepSeek teacher   |   0.569 |         0.701 |          0.667 | −0.035 (−0.174 to +0.104) |
+| DeepSeek teacher   |   0.569 |         0.701 |          0.667 | −0.035 (−0.174 to +0.111) |
 
 ## Trained-on scenarios
 

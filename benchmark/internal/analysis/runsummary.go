@@ -16,23 +16,27 @@ import (
 // per-scenario mean scores. Reference columns are the reference condition's
 // results on the same scenarios.
 type RunSummary struct {
-	Label                string          `json:"label"`
-	Attempts             int             `json:"attempts"`
-	Macro                float64         `json:"macro"`
-	FullSuccess          int             `json:"full_success"`
-	AgentNotRun          int             `json:"agent_not_run"`
-	SearchAttempts       int             `json:"search_attempts"`
-	Searches             int             `json:"searches"`
-	SearchesBeforeChange int             `json:"searches_before_change"`
-	SearchErrors         int             `json:"search_errors"`
-	SourceHits           int             `json:"source_hits"`
-	SourceAttempts       int             `json:"source_retrieved_attempts"`
-	MacroDifference      *Difference     `json:"macro_difference,omitempty"`
-	Usage                Usage           `json:"usage"`
-	ReferenceUsage       *Usage          `json:"reference_usage,omitempty"`
-	Criteria             []CriterionRate `json:"criteria"`
-	Groups               []OutcomeGroup  `json:"groups"`
-	Scenarios            []ScenarioUsage `json:"scenarios"`
+	Label                string      `json:"label"`
+	Attempts             int         `json:"attempts"`
+	Macro                float64     `json:"macro"`
+	FullSuccess          int         `json:"full_success"`
+	AgentNotRun          int         `json:"agent_not_run"`
+	SearchAttempts       int         `json:"search_attempts"`
+	Searches             int         `json:"searches"`
+	SearchesBeforeChange int         `json:"searches_before_change"`
+	SearchErrors         int         `json:"search_errors"`
+	SourceHits           int         `json:"source_hits"`
+	SourceAttempts       int         `json:"source_retrieved_attempts"`
+	MacroDifference      *Difference `json:"macro_difference,omitempty"`
+	// Share of attempts per scenario ending at the turn limit, and completed
+	// without full success, minus the reference's.
+	TurnLimitDifference   *Difference     `json:"turn_limit_difference,omitempty"`
+	UnconfirmedDifference *Difference     `json:"unconfirmed_difference,omitempty"`
+	Usage                 Usage           `json:"usage"`
+	ReferenceUsage        *Usage          `json:"reference_usage,omitempty"`
+	Criteria              []CriterionRate `json:"criteria"`
+	Groups                []OutcomeGroup  `json:"groups"`
+	Scenarios             []ScenarioUsage `json:"scenarios"`
 }
 
 // Difference is the macro score minus the reference's on the scenarios both
@@ -49,6 +53,8 @@ type Difference struct {
 type Usage struct {
 	Attempts       int     `json:"attempts"`
 	Turns          float64 `json:"turns"`
+	ToolCalls      float64 `json:"tool_calls"`
+	Seconds        float64 `json:"seconds"`
 	Prompt         float64 `json:"prompt_tokens"`
 	Completion     float64 `json:"completion_tokens"`
 	PeakContext    float64 `json:"peak_context_tokens"`
@@ -60,6 +66,10 @@ type Usage struct {
 	RolloutStatus  int     `json:"rollout_status_attempts"`
 	Unconfirmed    int     `json:"unconfirmed_attempts"`
 	TurnLimits     int     `json:"turn_limit_attempts"`
+	Timeouts       int     `json:"timeout_attempts"`
+	// Draft tokens of the multi-token-prediction head, summed over attempts.
+	Drafted       int `json:"draft_tokens"`
+	DraftAccepted int `json:"draft_tokens_accepted"`
 	// Mechanisms holds each mechanism's firings and the attempts it fired in.
 	Mechanisms map[string]MechanismUsage `json:"mechanisms,omitempty"`
 }
@@ -169,12 +179,33 @@ func Summarize(label string, attempts, reference []RunAttempt) RunSummary {
 		summary.ReferenceUsage = &referenceUsage
 	}
 	summary.Criteria = criterionRates(attempts, matched)
-	summary.MacroDifference = macroDifference(attempts, reference)
+	summary.MacroDifference = pairedBy(attempts, reference, score)
+	summary.TurnLimitDifference = pairedBy(attempts, reference, endsAt("turn_limit"))
+	summary.UnconfirmedDifference = pairedBy(attempts, reference, unconfirmed)
 	return summary
 }
 
-func macroDifference(attempts, reference []RunAttempt) *Difference {
-	means, referenceMeans := scenarioMeans(attempts), scenarioMeans(reference)
+func score(attempt RunAttempt) float64 { return attempt.Score }
+
+func endsAt(termination string) func(RunAttempt) float64 {
+	return func(attempt RunAttempt) float64 { return indicator(attempt.Termination == termination) }
+}
+
+func unconfirmed(attempt RunAttempt) float64 {
+	return indicator(attempt.Termination == "completed" && !attempt.FullSuccess)
+}
+
+func indicator(condition bool) float64 {
+	if condition {
+		return 1
+	}
+	return 0
+}
+
+// pairedBy is the mean over shared scenarios of value's per-scenario mean
+// minus the reference's, with its bootstrap interval.
+func pairedBy(attempts, reference []RunAttempt, value func(RunAttempt) float64) *Difference {
+	means, referenceMeans := scenarioValues(attempts, value), scenarioValues(reference, value)
 	var differences []float64
 	for scenario, score := range means {
 		if referenceScore, ok := referenceMeans[scenario]; ok {
@@ -244,6 +275,10 @@ func usage(attempts []RunAttempt) Usage {
 		}
 		result.Attempts++
 		result.Turns += float64(attempt.Turns)
+		result.ToolCalls += float64(attempt.ToolCalls)
+		result.Seconds += attempt.Duration
+		result.Drafted += attempt.Drafted
+		result.DraftAccepted += attempt.DraftAccepted
 		result.Prompt += float64(attempt.Prompt)
 		result.Completion += float64(attempt.Completion)
 		result.PeakContext += float64(attempt.PeakContext)
@@ -263,6 +298,9 @@ func usage(attempts []RunAttempt) Usage {
 		if attempt.Termination == "turn_limit" {
 			result.TurnLimits++
 		}
+		if attempt.Termination == "timeout" {
+			result.Timeouts++
+		}
 		for mechanism, count := range attempt.Mechanisms {
 			if result.Mechanisms == nil {
 				result.Mechanisms = map[string]MechanismUsage{}
@@ -278,6 +316,8 @@ func usage(attempts []RunAttempt) Usage {
 	if result.Attempts > 0 {
 		count := float64(result.Attempts)
 		result.Turns /= count
+		result.ToolCalls /= count
+		result.Seconds /= count
 		result.Prompt /= count
 		result.Completion /= count
 		result.PeakContext /= count
@@ -348,10 +388,14 @@ func outcome(attempts []RunAttempt) (float64, int, int) {
 }
 
 func scenarioMeans(attempts []RunAttempt) map[string]float64 {
+	return scenarioValues(attempts, score)
+}
+
+func scenarioValues(attempts []RunAttempt, value func(RunAttempt) float64) map[string]float64 {
 	sums := map[string]float64{}
 	counts := map[string]int{}
 	for _, attempt := range attempts {
-		sums[attempt.Scenario] += attempt.Score
+		sums[attempt.Scenario] += value(attempt)
 		counts[attempt.Scenario]++
 	}
 	for scenario, count := range counts {

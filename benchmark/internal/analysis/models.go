@@ -3,6 +3,7 @@ package analysis
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/jsonfile"
 )
@@ -37,6 +38,13 @@ func ByModel(attempts []RunAttempt) ([]string, map[string][]RunAttempt) {
 	}
 	slices.Sort(models)
 	return models, groups
+}
+
+// BaseModel is the model a LoRA adapter was trained on: the served name
+// without its -lora-DATA suffix.
+func BaseModel(name string) string {
+	base, _, _ := strings.Cut(name, "-lora-")
+	return base
 }
 
 func NotRun(attempts []RunAttempt) int {

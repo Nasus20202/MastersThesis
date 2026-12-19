@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Benchmark results of the fine-tuning study, as Markdown tables.
 
-Reads the raw attempts under raw/benchmark/<run-id>/<scenario>/prompt/NNN.json.
+Reads the raw attempts under raw/benchmark/<run-id>/<scenario>/prompt/NNN.json
+through the benchmark's analyze command (../analyze.py), which also gives the
+score differences and their intervals.
 
 1. Validation runs (8 scenarios, 3 attempts): per model (adapter and base), per
-   scenario, and pooled over the four models; then the same without the
-   attempts that ended on an HTTP 5xx answer of the inference endpoint.
+   scenario, and pooled over the four models.
 2. Sweeps (46 scenarios, 1 attempt): per model, split into the 38 trained-on
    and the 8 validation scenarios, against the base sweep of the same model.
 3. With --teacher deepseek-flash-data: the validation tables of the DeepSeek
@@ -19,18 +20,16 @@ Reads the raw attempts under raw/benchmark/<run-id>/<scenario>/prompt/NNN.json.
    qwen35-9b.md, the per-model tables behind the study (format them with
    `npm exec --no -- prettier --write` afterwards).
 
-The paired bootstrap resamples the scenarios with replacement, as
-benchmark/cmd/analyze does (10,000 draws, seed 1); the pooled difference is the
-mean over the four models of each model's macro difference.
-
-    python3 results.py [--teacher qwen35-9b-data|deepseek-flash-data] [--context 32768|65536] [--details] [--seed 1] [--resamples 10000]
+    python3 results.py [--teacher qwen35-9b-data|deepseek-flash-data] [--context 32768|65536] [--details]
 """
 
 import argparse
-import json
-import random
 import statistics
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from analyze import compare, describe  # noqa: E402
 
 RAW = Path(__file__).parent / "raw" / "benchmark"
 
@@ -70,46 +69,14 @@ DEEPSEEK_RUNS = {
 VALIDATION_RUNS = QWEN_RUNS
 
 
-def attempts(runs, drop_server_errors=False, scenarios=VALIDATION):
-    """scenario -> list of attempt dicts. Attempts that ended on an HTTP 5xx
-    answer of the inference endpoint (not the model's doing) can be dropped."""
-    out = {s: [] for s in scenarios}
-    for run in runs:
-        for scenario in scenarios:
-            for path in sorted((RAW / run / scenario / "prompt").glob("0*.json")):
-                attempt = json.loads(path.read_text())
-                grading = attempt["grading"]
-                agent = attempt["agent"]
-                if drop_server_errors and agent.get("error", "").startswith(
-                    "llama server returned 5"
-                ):
-                    continue
-                timings = [
-                    r["response"].get("timings", {}) for r in agent.get("responses", [])
-                ]
-                out[scenario].append(
-                    {
-                        "score": grading["score"],
-                        "full": grading["full_success"],
-                        "turns": agent.get("turns", 0),
-                        "termination": agent.get("termination", ""),
-                        "peak": agent.get("token_usage", {}).get(
-                            "peak_context_tokens", 0
-                        ),
-                        "completion": agent.get("token_usage", {}).get(
-                            "completion_tokens", 0
-                        ),
-                        "drafted": sum(t.get("draft_n", 0) for t in timings),
-                        "accepted": sum(t.get("draft_n_accepted", 0) for t in timings),
-                    }
-                )
-    return out
+def attempts(runs, scenarios=VALIDATION):
+    """analyze's summary of one model's pooled runs on the scenarios."""
+    (summary,) = describe({"model": arm(runs)}, scenarios).values()
+    return summary
 
 
 def scenario_means(data):
-    return {
-        s: statistics.mean(a["score"] for a in rows) for s, rows in data.items() if rows
-    }
+    return {s["scenario"]: s["mean_score"] for s in data["scenarios"]}
 
 
 def scenario_differences(adapter, base):
@@ -119,55 +86,37 @@ def scenario_differences(adapter, base):
 
 
 def summary(data):
-    rows = [a for s in data for a in data[s]]
-    means = scenario_means(data)
+    u = data["usage"]
     return {
-        "attempts": len(rows),
-        "macro": statistics.mean(means.values()),
-        "full": sum(a["full"] for a in rows),
-        "turns": statistics.mean(a["turns"] for a in rows),
-        "peak": statistics.mean(a["peak"] for a in rows),
-        "limit": sum(a["termination"] == "turn_limit" for a in rows),
-        "timeout": sum(a["termination"] == "timeout" for a in rows),
+        "attempts": data["attempts"],
+        "macro": data["macro"],
+        "full": data["full_success"],
+        "turns": u["turns"],
+        "peak": u["peak_context_tokens"],
+        "max_peak": u["max_peak_context_tokens"],
+        "limit": u["turn_limit_attempts"],
+        "timeout": u["timeout_attempts"],
         # generated tokens per agent turn
-        "per_turn": sum(a["completion"] for a in rows)
-        / max(1, sum(a["turns"] for a in rows)),
-        "stopped": sum(a["termination"] == "completed" and not a["full"] for a in rows),
-        "overflow": sum(
-            a["termination"] in ("token_limit", "inference_error") for a in rows
-        ),
+        "per_turn": u["completion_tokens"] / max(1, u["turns"]),
+        "stopped": u["unconfirmed_attempts"],
+        "overflow": sum(a.get("termination") in ("token_limit", "inference_error") for a in data["rows"]),
         # accepted over drafted tokens of the multi-token-prediction head, over all responses
-        "draft": sum(a["accepted"] for a in rows)
-        / max(1, sum(a["drafted"] for a in rows)),
+        "draft": u["draft_tokens_accepted"] / max(1, u["draft_tokens"]),
     }
 
 
-def ci(values):
-    values = sorted(values)
-    return values[int(0.025 * len(values))], values[int(0.975 * len(values)) - 1]
+def arm(runs):
+    return [(RAW / run, "prompt") for run in runs]
 
 
-def bootstrap(pairs, rng, resamples):
-    """Paired bootstrap of new minus old over scenarios, for each model of
-    pairs = {model: (new, old)} and pooled over the models (the mean of each
-    draw's model differences). Returns {model: (point, lo, hi)} and the pooled
-    (point, lo, hi)."""
-    diffs = {name: [] for name in pairs}
-    pooled = []
-    for _ in range(resamples):
-        round_diffs = []
-        for name, (new, old) in pairs.items():
-            pool = scenario_differences(new, old)
-            d = statistics.mean(rng.choice(pool) for _ in pool)
-            diffs[name].append(d)
-            round_diffs.append(d)
-        pooled.append(statistics.mean(round_diffs))
-    points = {
-        name: statistics.mean(scenario_differences(new, old))
-        for name, (new, old) in pairs.items()
-    }
-    per_model = {name: (points[name], *ci(diffs[name])) for name in pairs}
-    return per_model, (statistics.mean(points.values()), *ci(pooled))
+def bootstrap(pairs, scenarios=VALIDATION):
+    """Paired difference of new minus old over scenarios, for each model of
+    pairs = {model: (new runs, old runs)} and as the mean over the models.
+    Returns {model: (point, lo, hi)} and the mean's (point, lo, hi)."""
+    per_model, pooled, _ = compare(
+        {name: (arm(new), arm(old)) for name, (new, old) in pairs.items()}, scenarios
+    )
+    return {name: per_model[name] for name in pairs if name in per_model} or per_model, pooled
 
 
 def print_differences(per_model, pooled):
@@ -188,51 +137,34 @@ def main():
     parser.add_argument(
         "--details", action="store_true", help="write one Markdown file per model"
     )
-    parser.add_argument("--seed", type=int, default=1)
-    parser.add_argument("--resamples", type=int, default=10000)
     args = parser.parse_args()
-    rng = random.Random(args.seed)
 
     if args.details:
-        details_report(args.seed, args.resamples)
+        details_report()
         return
 
     if args.context == 65536:
-        context_report(args.seed, args.resamples)
+        context_report()
         return
 
     if args.teacher == "deepseek-flash-data":
-        report(rng, args.resamples, False, DEEPSEEK_RUNS)
+        report(DEEPSEEK_RUNS)
         print()
-        teacher_report(random.Random(args.seed), args.resamples)
+        teacher_report()
         print()
-        sweep_report(random.Random(args.seed), args.resamples, DEEPSEEK_SWEEP_RUNS)
+        sweep_report(DEEPSEEK_SWEEP_RUNS)
         print()
-        sweep_teacher_report(random.Random(args.seed), args.resamples)
+        sweep_teacher_report()
         return
 
-    for drop in (False, True):
-        report(rng, args.resamples, drop)
-        if not drop:
-            print()
-            print(
-                "Sensitivity: the same tables without the attempts that ended on an HTTP 5xx answer of the inference endpoint:"
-            )
-            print()
+    report()
     print()
-    sweep_report(
-        random.Random(args.seed),
-        args.resamples,
-        QWEN_SWEEP_RUNS,
-        UNTRAINED_BY_QWEN_TEACHER,
-    )
+    sweep_report(QWEN_SWEEP_RUNS, UNTRAINED_BY_QWEN_TEACHER)
 
 
-def report(rng, resamples, drop, runs=None):
+def report(runs=None):
     runs = runs or VALIDATION_RUNS
-    data = {
-        name: (attempts(a, drop), attempts(b, drop)) for name, (a, b) in runs.items()
-    }
+    data = {name: (attempts(a), attempts(b)) for name, (a, b) in runs.items()}
 
     print(
         "| Model | Arm | Attempts | Macro score | Full success | Mean turns | Turn limit | Stopped without full success | Context or server error | Timed out | Mean peak context | Tokens per turn | Draft acceptance |"
@@ -252,7 +184,7 @@ def report(rng, resamples, drop, runs=None):
     print()
     print("| Model | Adapter minus base | 95% CI |")
     print("| --- | ---: | --- |")
-    print_differences(*bootstrap(data, rng, resamples))
+    print_differences(*bootstrap(runs))
 
     print()
     print("Mean score per scenario, base → adapter, over all attempts:")
@@ -267,18 +199,17 @@ def report(rng, resamples, drop, runs=None):
         print(f"| {s} | " + " | ".join(cells) + " |")
 
 
-def teacher_report(rng, resamples, pairs=None):
+def teacher_report(pairs=None):
     """DeepSeek-teacher adapter minus Qwen-teacher adapter, per model and pooled."""
     pairs = pairs or {
-        name: (attempts(DEEPSEEK_ADAPTER_RUNS[name]), attempts(QWEN_RUNS[name][0]))
-        for name in QWEN_RUNS
+        name: (DEEPSEEK_ADAPTER_RUNS[name], QWEN_RUNS[name][0]) for name in QWEN_RUNS
     }
     print("| Model | DeepSeek minus Qwen3.5 9B teacher | 95% CI |")
     print("| --- | ---: | --- |")
-    print_differences(*bootstrap(pairs, rng, resamples))
+    print_differences(*bootstrap(pairs))
 
 
-def sweep_teacher_report(rng, resamples):
+def sweep_teacher_report():
     """DeepSeek-teacher adapter minus Qwen-teacher adapter on the sweeps. The
     trained-on group leaves out the scenario the Qwen teacher has no data for."""
     every = scenarios_of(next(iter(DEEPSEEK_SWEEP_RUNS.values())))
@@ -290,29 +221,17 @@ def sweep_teacher_report(rng, resamples):
     }
     print("| Model | Scenarios | DeepSeek minus Qwen3.5 9B teacher | 95% CI |")
     print("| --- | --- | ---: | --- |")
-    draws = {group: {} for group in groups}
-    points = {group: [] for group in groups}
-    for name, deepseek_run in DEEPSEEK_SWEEP_RUNS.items():
-        for group, scen in groups.items():
-            pool = scenario_differences(
-                attempts([deepseek_run], scenarios=scen),
-                attempts([QWEN_SWEEP_RUNS[name]], scenarios=scen),
-            )
-            draws[group][name] = [
-                statistics.mean(rng.choice(pool) for _ in pool)
-                for _ in range(resamples)
-            ]
-            points[group].append(statistics.mean(pool))
-            lo, hi = ci(draws[group][name])
-            print(
-                f"| {name} | {group} | {statistics.mean(pool):+.3f} | [{lo:+.3f}, {hi:+.3f}] |"
-            )
-    for group in groups:
-        pooled = [statistics.mean(d) for d in zip(*draws[group].values())]
-        lo, hi = ci(pooled)
-        print(
-            f"| All four models, pooled | {group} | {statistics.mean(points[group]):+.3f} | [{lo:+.3f}, {hi:+.3f}] |"
-        )
+    pairs = {
+        name: ([run], [QWEN_SWEEP_RUNS[name]]) for name, run in DEEPSEEK_SWEEP_RUNS.items()
+    }
+    results = {group: bootstrap(pairs, scen) for group, scen in groups.items()}
+    pooled = {group: mean for group, (_, mean) in results.items()}
+    for name in pairs:
+        for group, (per_model, _) in results.items():
+            point, lo, hi = per_model[name]
+            print(f"| {name} | {group} | {point:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
+    for group, (point, lo, hi) in pooled.items():
+        print(f"| All four models, pooled | {group} | {point:+.3f} | [{lo:+.3f}, {hi:+.3f}] |")
 
 
 # Sweeps (46 scenarios, 1 attempt). The base sweeps serve both teachers' adapters.
@@ -344,7 +263,7 @@ def scenarios_of(run):
     return sorted(p.parent.parent.name for p in (RAW / run).glob("*/prompt/0*.json"))
 
 
-def sweep_report(rng, resamples, adapter_runs, untrained=None):
+def sweep_report(adapter_runs, untrained=None):
     every = scenarios_of(next(iter(adapter_runs.values())))
     trained = [s for s in every if s not in VALIDATION]
     groups = {"all 46": every, "38 trained-on": trained, "8 validation": VALIDATION}
@@ -380,27 +299,18 @@ def sweep_report(rng, resamples, adapter_runs, untrained=None):
         "| Model | Scenarios | Adapter minus base | 95% CI | Higher / equal / lower |"
     )
     print("| --- | --- | ---: | --- | --- |")
-    draws = {group: {} for group in groups}
-    points = {group: [] for group in groups}
-    for name, by_group in data.items():
-        for group, (adapter, base) in by_group.items():
+    pairs = {name: ([run], [BASE_SWEEP_RUNS[name]]) for name, run in adapter_runs.items()}
+    results = {group: bootstrap(pairs, scen) for group, scen in groups.items()}
+    pooled = {group: mean for group, (_, mean) in results.items()}
+    for name in pairs:
+        for group, (per_model, _) in results.items():
+            point, lo, hi = per_model[name]
+            adapter, base = data[name][group]
             pool = scenario_differences(adapter, base)
-            draws[group][name] = [
-                statistics.mean(rng.choice(pool) for _ in pool)
-                for _ in range(resamples)
-            ]
-            points[group].append(statistics.mean(pool))
-            lo, hi = ci(draws[group][name])
             counts = f"{sum(d > 0 for d in pool)} / {sum(d == 0 for d in pool)} / {sum(d < 0 for d in pool)}"
-            print(
-                f"| {name} | {group} | {statistics.mean(pool):+.3f} | [{lo:+.3f}, {hi:+.3f}] | {counts} |"
-            )
-    for group in groups:
-        pooled = [statistics.mean(d) for d in zip(*draws[group].values())]
-        lo, hi = ci(pooled)
-        print(
-            f"| All four models, pooled | {group} | {statistics.mean(points[group]):+.3f} | [{lo:+.3f}, {hi:+.3f}] | |"
-        )
+            print(f"| {name} | {group} | {point:+.3f} | [{lo:+.3f}, {hi:+.3f}] | {counts} |")
+    for group, (point, lo, hi) in pooled.items():
+        print(f"| All four models, pooled | {group} | {point:+.3f} | [{lo:+.3f}, {hi:+.3f}] | |")
 
     print()
     print("Score per scenario (one attempt; base → adapter where a base sweep exists):")
@@ -492,7 +402,7 @@ def context_runs():
     }
 
 
-def context_report(seed, resamples):
+def context_report():
     pooled = context_runs()
     for teacher in ("qwen", "deepseek"):
         runs = {
@@ -503,34 +413,32 @@ def context_report(seed, resamples):
         if runs:
             print(f"Validation, {teacher} teacher's adapters, 65,536-token window:")
             print()
-            report(random.Random(seed), resamples, False, runs)
+            report(runs)
             print()
     pairs = {
-        name: (attempts(r["deepseek"]), attempts(r["qwen"]))
+        name: (r["deepseek"], r["qwen"])
         for name, r in pooled.items()
         if r["deepseek"] and r["qwen"]
     }
     if pairs:
         print("DeepSeek minus Qwen3.5 9B teacher, 65,536-token window:")
         print()
-        teacher_report(random.Random(seed), resamples, pairs)
+        teacher_report(pairs)
         print()
-    retest_report(seed, resamples)
+    retest_report()
     print()
-    second_pass_report(seed, resamples)
+    second_pass_report()
 
 
-def paired_row(new, old, seed, resamples):
-    """Mean per-scenario difference of new minus old, its bootstrap interval
-    (restarted from the seed) and the scenarios that moved by 1/3 or more."""
-    pool = scenario_differences(new, old)
-    rng = random.Random(seed)
-    draws = [statistics.mean(rng.choice(pool) for _ in pool) for _ in range(resamples)]
-    lo, hi = ci(draws)
-    return statistics.mean(pool), lo, hi, sum(abs(d) > 0.33 for d in pool), len(pool)
+def paired_row(new, old):
+    """Mean per-scenario difference of new minus old runs of one model, its
+    interval and the scenarios that moved by 1/3 or more."""
+    (point, lo, hi), = bootstrap({"model": (new, old)})[0].values()
+    pool = scenario_differences(attempts(new), attempts(old))
+    return point, lo, hi, sum(abs(d) > 0.33 for d in pool), len(pool)
 
 
-def second_pass_report(seed, resamples):
+def second_pass_report():
     """The second 64K pass against the first, per condition: the same
     measurement repeated with nothing changed."""
     print("Second 64K pass minus first, same condition:")
@@ -544,18 +452,17 @@ def second_pass_report(seed, resamples):
             if not runs or not CONTEXT_RUNS[name][arm]:
                 continue
             first, second = attempts(CONTEXT_RUNS[name][arm]), attempts(runs)
-            diff, lo, hi, moved, n = paired_row(second, first, seed, resamples)
+            diff, lo, hi, moved, n = paired_row(runs, CONTEXT_RUNS[name][arm])
             print(
                 f"| {name} | {arm} | {summary(first)['macro']:.3f} | {summary(second)['macro']:.3f} | "
                 f"{diff:+.3f} | [{lo:+.3f}, {hi:+.3f}] | {moved} of {n} |"
             )
 
 
-def retest_report(seed, resamples):
+def retest_report():
     """Each condition's 65,536-token run against its 32,768-token run. The bases
     never reach 32,768 tokens, so their difference is a repeat of the same
-    measurement. Each row restarts the bootstrap from the seed, so its interval
-    does not change when other conditions are added."""
+    measurement."""
     earlier = {
         name: {
             "base": QWEN_RUNS[name][1],
@@ -574,11 +481,9 @@ def retest_report(seed, resamples):
                 continue
             old = attempts(earlier[name][arm])
             new = attempts(arms[arm])
-            diff, lo, hi, moved, n = paired_row(new, old, seed, resamples)
+            diff, lo, hi, moved, n = paired_row(arms[arm], earlier[name][arm])
             so, sn = summary(old), summary(new)
-            peak = [
-                max(a["peak"] for rows in d.values() for a in rows) for d in (old, new)
-            ]
+            peak = [so["max_peak"], sn["max_peak"]]
             print(
                 f"| {name} | {arm} | {so['macro']:.3f} | {sn['macro']:.3f} | {diff:+.3f} | "
                 f"[{lo:+.3f}, {hi:+.3f}] | {moved} of {n} | {so['overflow']} → {sn['overflow']} | "
@@ -600,7 +505,7 @@ def interval(point, lo, hi):
     return f"{point:+.3f} ({lo:+.3f} to {hi:+.3f})".replace("-", "−")
 
 
-def details_report(seed, resamples):
+def details_report():
     """Write one file per model: its validation tables at 65,536 tokens (both
     runs pooled), each run separately, the 32,768-token run, and the trained-on
     sweep per scenario. The intervals come from the same bootstraps as the
@@ -610,18 +515,14 @@ def details_report(seed, resamples):
         name: {arm: attempts(runs) for arm, runs in arms.items()}
         for name, arms in pooled.items()
     }
-    compare = {
+    pairs = {
         "Qwen3.5 9B teacher minus base": ("qwen", "base"),
         "DeepSeek teacher minus base": ("deepseek", "base"),
         "DeepSeek minus Qwen3.5 9B teacher": ("deepseek", "qwen"),
     }
     differences = {
-        label: bootstrap(
-            {name: (d[new], d[old]) for name, d in data.items()},
-            random.Random(seed),
-            resamples,
-        )[0]
-        for label, (new, old) in compare.items()
+        label: bootstrap({name: (runs[new], runs[old]) for name, runs in pooled.items()})[0]
+        for label, (new, old) in pairs.items()
     }
     earlier = {
         name: {
@@ -642,8 +543,8 @@ def details_report(seed, resamples):
             "",
             f"Tables behind the [fine-tuning study](README.md) for {name}, written by",
             "`python3 results.py --details`. The study holds the method and the",
-            "analysis; intervals are 95% paired bootstraps over scenarios (10,000",
-            "draws, seed 1).",
+            "analysis; intervals are 95% paired bootstraps over scenarios from the",
+            "benchmark's analyze command.",
             "",
             "## Unseen scenarios",
             "",
@@ -661,7 +562,7 @@ def details_report(seed, resamples):
                 f"{m['peak']:,.0f} | {m['per_turn']:.0f} | {m['draft']:.3f} |"
             )
         out += ["", "| Difference | Macro score |", "| --- | ---: |"]
-        for label in compare:
+        for label in pairs:
             out.append(f"| {label} | {interval(*differences[label][name])} |")
         out += [
             "",
@@ -673,10 +574,8 @@ def details_report(seed, resamples):
         for scenario in VALIDATION:
             cells = []
             for arm in ARMS:
-                rows = arms[arm][scenario]
-                cells.append(
-                    f"{statistics.mean(a['score'] for a in rows):.2f} ({sum(a['full'] for a in rows)}/{len(rows)})"
-                )
+                (s,) = [s for s in arms[arm]["scenarios"] if s["scenario"] == scenario]
+                cells.append(f"{s['mean_score']:.2f} ({s['full_success']}/{s['attempts']})")
             out.append(f"| {scenario.split('/')[-1]} | " + " | ".join(cells) + " |")
         out += [
             "",
@@ -693,7 +592,7 @@ def details_report(seed, resamples):
             old = attempts(earlier[name][arm])
             first = attempts(CONTEXT_RUNS[name][arm])
             second = attempts(CONTEXT_SECOND_RUNS[name][arm])
-            diff, lo, hi, _, _ = paired_row(second, first, seed, resamples)
+            diff, lo, hi, _, _ = paired_row(CONTEXT_SECOND_RUNS[name][arm], CONTEXT_RUNS[name][arm])
             out.append(
                 f"| {label} | {summary(old)['macro']:.3f} | {summary(first)['macro']:.3f} | "
                 f"{summary(second)['macro']:.3f} | {interval(diff, lo, hi)} |"

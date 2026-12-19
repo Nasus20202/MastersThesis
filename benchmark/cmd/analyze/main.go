@@ -53,6 +53,7 @@ func run(args []string, output, logOutput io.Writer) error {
 	var references stringList
 	flags.Var(&references, "reference", "RUN_ID/CONDITION compared on the same scenarios, e.g. the prompt agent; may be repeated and is pooled")
 	byModel := flags.Bool("by-model", false, "pool the conditions and report each model and the mean over models")
+	baseModel := flags.Bool("base-model", false, "count a LoRA adapter's attempts (MODEL-lora-DATA) as its base model's, to compare the adapter with the base by model")
 	resultsRoot := flags.String("results", "results", "benchmark results directory")
 	scenarios := flags.String("scenarios", "scenarios", "scenario corpus; each scenario's sources define retrieval hits")
 	out := flags.String("out", "", "directory for attempts.jsonl and summary.json")
@@ -92,6 +93,9 @@ func run(args []string, output, logOutput io.Writer) error {
 		var selected []analysis.RunAttempt
 		for _, attempt := range runs[runID] {
 			if attempt.Condition == condition && include(attempt.Scenario) {
+				if *baseModel {
+					attempt.Model = analysis.BaseModel(attempt.Model)
+				}
 				selected = append(selected, attempt)
 			}
 		}

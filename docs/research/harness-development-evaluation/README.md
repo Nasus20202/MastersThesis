@@ -11,7 +11,7 @@ remaining warnings. This study compares the Harness with its ablation (the same 
 with all six mechanisms off) on 46 development scenarios and four models.
 
 - **The Harness helps when the model knows the fix but stops too early.** On Gemma 4 E4B
-  it scores 0.83 against 0.68 for the ablation (+0.16, interval +0.03 to +0.30). Early
+  it scores 0.83 against 0.68 for the ablation (+0.16, interval +0.03 to +0.29). Early
   stops halve, from 18 to 9 of 46. The check fires in 20 attempts, and the model goes on
   to a full repair in 15 of them. This is the only model where the gain is clear, and it
   rests on one run per condition.
@@ -62,7 +62,7 @@ gain on Gemma 4 E4B in the final experiment and little elsewhere.
   development scenarios, so only these 8 are clean. The comparison is with the same
   adapters under the prompt agent, from the [fine-tuning study](../fine-tuning/README.md).
 - **Measures.** Macro score, full repairs, early stops, turn-limit endings, and per-scenario
-  paired differences with 95% bootstrap intervals. Firings of each mechanism are counted
+  paired differences with 95% bootstrap intervals from the benchmark's `analyze` (D-049). Firings of each mechanism are counted
   per attempt.
 
 ## Expected results
@@ -106,10 +106,10 @@ Qwen3.5 9B. Their context window and GPUs differed, as noted under Method.
 | Model            | Harness − ablation (mean difference, 95% interval) |
 | ---------------- | -------------------------------------------------- |
 | Gemma 4 E2B      | −0.04 (−0.18 to +0.09)                             |
-| Gemma 4 E4B      | +0.16 (+0.03 to +0.30)                             |
-| Qwen3.5 4B       | +0.01 (−0.11 to +0.14)                             |
-| Qwen3.5 9B       | +0.04 (−0.03 to +0.12)                             |
-| Mean over models | +0.04 (−0.02 to +0.10)                             |
+| Gemma 4 E4B      | +0.16 (+0.03 to +0.29)                             |
+| Qwen3.5 4B       | +0.01 (−0.11 to +0.13)                             |
+| Qwen3.5 9B       | +0.04 (−0.03 to +0.11)                             |
+| Mean over models | +0.04 (−0.01 to +0.10)                             |
 
 The only interval that excludes zero is Gemma 4 E4B.
 
@@ -131,8 +131,8 @@ whether they reach it at all. Most of their failures run out of turns first.
 
 The other mechanisms matter less:
 
-- **Dry-run (C)** fires about once per Gemma attempt and cuts failed writes on the Qwen
-  models (4B from 1.50 to 0.96, 9B from 0.85 to 0.57). It does not change the score.
+- **Dry-run (C)** fires about once per Gemma attempt and cuts failed changes (writing
+  `kubectl` commands that fail) on the Qwen models (4B from 1.59 to 0.76, 9B from 0.76 to 0.65). It does not change the score.
 - **Patch validation (B) and the loop notice (F)** almost never fire, at most 0.07 per
   attempt.
 - **Rollout wait (D) and inspect (E)** fire less than 1.7 times per attempt. They add tool
