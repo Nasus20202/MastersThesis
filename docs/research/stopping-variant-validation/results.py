@@ -6,7 +6,6 @@ Run from the repository root:
     uv run --project finetune --locked python docs/research/stopping-variant-validation/results.py
 """
 
-import json
 import sys
 from pathlib import Path
 
@@ -14,7 +13,7 @@ HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "fine-tuning"))
 sys.path.insert(0, str(HERE.parent))
 import results as fine_tuning  # noqa: E402
-from analyze import compare  # noqa: E402
+from analyze import compare, describe  # noqa: E402
 
 RAW = HERE / "raw" / "benchmark"
 WHOLE_RAW = fine_tuning.RAW  # the whole-trajectory adapters' runs
@@ -35,31 +34,6 @@ VARIANT_RUNS = {
 }
 
 
-def load(raw, runs):
-    """scenario -> attempts, as fine_tuning.attempts reads them. An attempt
-    that failed before the agent ran (no agent record) keeps its score 0."""
-    out = {s: [] for s in fine_tuning.VALIDATION}
-    for run in runs:
-        for scenario in fine_tuning.VALIDATION:
-            for path in sorted((raw / run / scenario / "prompt").glob("0*.json")):
-                attempt = json.loads(path.read_text())
-                agent = attempt.get("agent", {})
-                usage = agent.get("token_usage", {})
-                out[scenario].append(
-                    {
-                        "score": attempt["grading"]["score"],
-                        "full": attempt["grading"]["full_success"],
-                        "turns": agent.get("turns", 0),
-                        "termination": agent.get("termination", "setup_failure"),
-                        "peak": usage.get("peak_context_tokens", 0),
-                        "completion": usage.get("completion_tokens", 0),
-                        "drafted": 0,
-                        "accepted": 0,
-                    }
-                )
-    return out
-
-
 def flip(difference):
     """whole − variant from analyze's variant − whole."""
     return -difference["mean"], -difference["ci_high"], -difference["ci_low"]
@@ -71,17 +45,17 @@ def main():
     print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |")
     rows = []
     for model, variants in VARIANT_RUNS.items():
-        old = load(WHOLE_RAW, whole[model]["qwen"])
-        for name, data, runs in [("whole-trajectory", old, whole[model]["qwen"])] + [
-            (variant, load(RAW, runs), runs) for variant, runs in variants.items()
-        ]:
+        adapters = [("whole-trajectory", WHOLE_RAW, whole[model]["qwen"])]
+        adapters += [(variant, RAW, runs) for variant, runs in variants.items()]
+        for name, raw, runs in adapters:
+            (data,) = describe({model: [(raw / r, "prompt") for r in runs]}, fine_tuning.VALIDATION).values()
             s = fine_tuning.summary(data)
             print(
                 f"| {model} | {name} | {len(runs)} | {s['attempts']} | {s['macro']:.3f} | {s['full']}"
                 f" | {s['limit']} | {s['stopped']} | {s['timeout']} | {s['turns']:.1f} |"
             )
             if name != "whole-trajectory":
-                rows.append((model, name, data, old))
+                rows.append((model, name))
 
     print("\nReplacement rule: target reduction and score difference, whole-trajectory − variant")
     print("| Model | Variant | Target | Reduction [95% CI] | Score, variant − whole [95% CI] |")
@@ -95,7 +69,7 @@ def main():
             if variant in variants
         }
         summaries[variant] = compare(arms, fine_tuning.VALIDATION)[2]
-    for model, name, _, _ in rows:
+    for model, name in rows:
         s = summaries[name][model]
         if name == "truncated":
             target, reduction = "turn-limit endings", flip(s["turn_limit_difference"])

@@ -67,14 +67,15 @@ Score is macro over 8 scenarios. The other columns count attempts.
 | ----------- | ---------------- | -------: | ----: | ---: | ---------: | ----------: |
 | Gemma 4 E2B | whole-trajectory |       48 |  0.48 |   21 |         27 |           4 |
 | Gemma 4 E2B | truncated        |       24 |  0.30 |    5 |          8 |          11 |
-| Gemma 4 E2B | continued        |       24 |  0.50 |   11 |         12 |           1 |
+| Gemma 4 E2B | continued        |       23 |  0.50 |   11 |         12 |           1 |
 | Gemma 4 E4B | whole-trajectory |       48 |  0.75 |   35 |         14 |           2 |
 | Gemma 4 E4B | truncated        |       48 |  0.63 |   29 |          9 |          10 |
 | Gemma 4 E4B | continued        |       24 |  0.51 |   11 |          8 |           2 |
 | Qwen3.5 4B  | whole-trajectory |       48 |  0.66 |   29 |         18 |           4 |
 | Qwen3.5 4B  | truncated        |       48 |  0.64 |   28 |          9 |          12 |
 
-The continued Gemma 4 E4B run includes 3 timeouts. Its score would still trail the
+One continued Gemma 4 E2B attempt is left out: its scenario setup failed before the agent
+ran. The continued Gemma 4 E4B run includes 3 timeouts. Its score would still trail the
 whole-trajectory adapter without them.
 
 The Qwen3.5 9B variants were not run, as described above.

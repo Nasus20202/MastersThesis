@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Benchmark results of the fine-tuning study, as Markdown tables.
 
-Reads the raw attempts under raw/benchmark/<run-id>/<scenario>/prompt/NNN.json.
+Reads the raw attempts under raw/benchmark/<run-id>/<scenario>/prompt/NNN.json
+through the benchmark's analyze command (../analyze.py), which also gives the
+score differences and their intervals.
 
 1. Validation runs (8 scenarios, 3 attempts): per model (adapter and base), per
    scenario, and pooled over the four models.
@@ -18,20 +20,16 @@ Reads the raw attempts under raw/benchmark/<run-id>/<scenario>/prompt/NNN.json.
    qwen35-9b.md, the per-model tables behind the study (format them with
    `npm exec --no -- prettier --write` afterwards).
 
-Score differences and their intervals come from the benchmark's analyze
-command (../analyze.py).
-
     python3 results.py [--teacher qwen35-9b-data|deepseek-flash-data] [--context 32768|65536] [--details]
 """
 
 import argparse
-import json
 import statistics
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from analyze import compare  # noqa: E402
+from analyze import compare, describe  # noqa: E402
 
 RAW = Path(__file__).parent / "raw" / "benchmark"
 
@@ -72,40 +70,13 @@ VALIDATION_RUNS = QWEN_RUNS
 
 
 def attempts(runs, scenarios=VALIDATION):
-    """scenario -> list of attempt dicts."""
-    out = {s: [] for s in scenarios}
-    for run in runs:
-        for scenario in scenarios:
-            for path in sorted((RAW / run / scenario / "prompt").glob("0*.json")):
-                attempt = json.loads(path.read_text())
-                grading = attempt["grading"]
-                agent = attempt["agent"]
-                timings = [
-                    r["response"].get("timings", {}) for r in agent.get("responses", [])
-                ]
-                out[scenario].append(
-                    {
-                        "score": grading["score"],
-                        "full": grading["full_success"],
-                        "turns": agent.get("turns", 0),
-                        "termination": agent.get("termination", ""),
-                        "peak": agent.get("token_usage", {}).get(
-                            "peak_context_tokens", 0
-                        ),
-                        "completion": agent.get("token_usage", {}).get(
-                            "completion_tokens", 0
-                        ),
-                        "drafted": sum(t.get("draft_n", 0) for t in timings),
-                        "accepted": sum(t.get("draft_n_accepted", 0) for t in timings),
-                    }
-                )
-    return out
+    """analyze's summary of one model's pooled runs on the scenarios."""
+    (summary,) = describe({"model": arm(runs)}, scenarios).values()
+    return summary
 
 
 def scenario_means(data):
-    return {
-        s: statistics.mean(a["score"] for a in rows) for s, rows in data.items() if rows
-    }
+    return {s["scenario"]: s["mean_score"] for s in data["scenarios"]}
 
 
 def scenario_differences(adapter, base):
@@ -115,26 +86,22 @@ def scenario_differences(adapter, base):
 
 
 def summary(data):
-    rows = [a for s in data for a in data[s]]
-    means = scenario_means(data)
+    u = data["usage"]
     return {
-        "attempts": len(rows),
-        "macro": statistics.mean(means.values()),
-        "full": sum(a["full"] for a in rows),
-        "turns": statistics.mean(a["turns"] for a in rows),
-        "peak": statistics.mean(a["peak"] for a in rows),
-        "limit": sum(a["termination"] == "turn_limit" for a in rows),
-        "timeout": sum(a["termination"] == "timeout" for a in rows),
+        "attempts": data["attempts"],
+        "macro": data["macro"],
+        "full": data["full_success"],
+        "turns": u["turns"],
+        "peak": u["peak_context_tokens"],
+        "max_peak": u["max_peak_context_tokens"],
+        "limit": u["turn_limit_attempts"],
+        "timeout": u["timeout_attempts"],
         # generated tokens per agent turn
-        "per_turn": sum(a["completion"] for a in rows)
-        / max(1, sum(a["turns"] for a in rows)),
-        "stopped": sum(a["termination"] == "completed" and not a["full"] for a in rows),
-        "overflow": sum(
-            a["termination"] in ("token_limit", "inference_error") for a in rows
-        ),
+        "per_turn": u["completion_tokens"] / max(1, u["turns"]),
+        "stopped": u["unconfirmed_attempts"],
+        "overflow": sum(a.get("termination") in ("token_limit", "inference_error") for a in data["rows"]),
         # accepted over drafted tokens of the multi-token-prediction head, over all responses
-        "draft": sum(a["accepted"] for a in rows)
-        / max(1, sum(a["drafted"] for a in rows)),
+        "draft": u["draft_tokens_accepted"] / max(1, u["draft_tokens"]),
     }
 
 
@@ -516,9 +483,7 @@ def retest_report():
             new = attempts(arms[arm])
             diff, lo, hi, moved, n = paired_row(arms[arm], earlier[name][arm])
             so, sn = summary(old), summary(new)
-            peak = [
-                max(a["peak"] for rows in d.values() for a in rows) for d in (old, new)
-            ]
+            peak = [so["max_peak"], sn["max_peak"]]
             print(
                 f"| {name} | {arm} | {so['macro']:.3f} | {sn['macro']:.3f} | {diff:+.3f} | "
                 f"[{lo:+.3f}, {hi:+.3f}] | {moved} of {n} | {so['overflow']} → {sn['overflow']} | "
@@ -609,10 +574,8 @@ def details_report():
         for scenario in VALIDATION:
             cells = []
             for arm in ARMS:
-                rows = arms[arm][scenario]
-                cells.append(
-                    f"{statistics.mean(a['score'] for a in rows):.2f} ({sum(a['full'] for a in rows)}/{len(rows)})"
-                )
+                (s,) = [s for s in arms[arm]["scenarios"] if s["scenario"] == scenario]
+                cells.append(f"{s['mean_score']:.2f} ({s['full_success']}/{s['attempts']})")
             out.append(f"| {scenario.split('/')[-1]} | " + " | ".join(cells) + " |")
         out += [
             "",

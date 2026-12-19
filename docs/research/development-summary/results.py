@@ -15,7 +15,6 @@ Every score difference and interval comes from the benchmark's analyze command
 """
 
 import importlib.util
-import json
 import statistics
 import sys
 from pathlib import Path
@@ -23,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 RESEARCH = HERE.parent
 sys.path.insert(0, str(RESEARCH))
-from analyze import MODELS as LABELS, compare  # noqa: E402
+from analyze import MODELS as LABELS, compare, describe  # noqa: E402
 
 SUITE = RESEARCH / "kaggle-development-suite" / "raw"
 IMG = HERE / "img"
@@ -94,15 +93,15 @@ def all_comparisons():
 def qwen_turn_limits():
     """Qwen attempts under prompt, skill and RAG that ended at the turn limit,
     and how many of them had already fully repaired the cluster."""
-    ended = full = 0
-    for model in ("Qwen3.5 4B", "Qwen3.5 9B"):
-        for condition in ("prompt", "skill", "rag"):
-            for path in SUITE_RUNS[model].glob(f"*/{condition}/0*.json"):
-                attempt = json.loads(path.read_text())
-                if attempt["agent"].get("termination") == "turn_limit":
-                    ended += 1
-                    full += attempt["grading"]["full_success"]
-    return full, ended
+    qwen = ("Qwen3.5 4B", "Qwen3.5 9B")
+    ended = [
+        a
+        for condition in ("prompt", "skill", "rag")
+        for s in describe({m: [(SUITE_RUNS[m], condition)] for m in qwen}).values()
+        for a in s["rows"]
+        if a.get("termination") == "turn_limit"
+    ]
+    return sum(a["full_success"] for a in ended), len(ended)
 
 
 def pct(new, old):

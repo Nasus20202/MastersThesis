@@ -131,8 +131,8 @@ whether they reach it at all. Most of their failures run out of turns first.
 
 The other mechanisms matter less:
 
-- **Dry-run (C)** fires about once per Gemma attempt and cuts failed writes on the Qwen
-  models (4B from 1.50 to 0.96, 9B from 0.85 to 0.57). It does not change the score.
+- **Dry-run (C)** fires about once per Gemma attempt and cuts failed changes (writing
+  `kubectl` commands that fail) on the Qwen models (4B from 1.59 to 0.76, 9B from 0.76 to 0.65). It does not change the score.
 - **Patch validation (B) and the loop notice (F)** almost never fire, at most 0.07 per
   attempt.
 - **Rollout wait (D) and inspect (E)** fire less than 1.7 times per attempt. They add tool

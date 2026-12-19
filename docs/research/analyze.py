@@ -1,11 +1,17 @@
-"""Paired score differences for the study scripts, from the benchmark's analyze
-command: each model's macro difference and the mean over models, with 95%
-bootstrap intervals over scenarios (D-049).
+"""The study scripts' only reader of benchmark runs: the benchmark's analyze
+command, per model.
 
-    from analyze import compare
+    from analyze import compare, describe
     per_model, mean, summaries = compare({model: (new_runs, old_runs)})
+    summaries = describe({model: runs})
 
-Runs are (run directory, condition) pairs; the runs of one arm are pooled.
+Runs are (run directory, condition) pairs; the runs of one arm are pooled. A
+fine-tuned model counts as its base model, so that it pairs with the base.
+Differences are paired per scenario with 95% bootstrap intervals over
+scenarios (D-049). Each summary is analyze's summary.json entry (macro,
+full_success, usage, scenarios, ...) plus "rows": its attempts as analyze
+flattens them (attempts.jsonl). Attempts whose agent never ran (scenario setup
+failed) belong to no model and are left out.
 """
 
 import json
@@ -30,16 +36,9 @@ def binary():
     return out
 
 
-def interval(difference):
-    return difference["mean"], difference["ci_low"], difference["ci_high"]
-
-
-def compare(arms, scenarios=None):
-    """arms: {model: (new runs, old runs)}. Returns {model: (point, lo, hi)},
-    the mean over models as (point, lo, hi), and {model: analyze's summary},
-    which also holds usage and the ending-share differences. A fine-tuned
-    model counts as its base model, so that it pairs with the base; scenarios
-    limits the comparison to those scenario IDs."""
+def run(arms, scenarios=None):
+    """analyze --by-model on arms {model: (runs, reference runs)}; returns
+    {model: summary with rows} and the mean over models."""
     with tempfile.TemporaryDirectory() as tmp:
         results, out = Path(tmp) / "results", Path(tmp) / "out"
         results.mkdir()
@@ -50,13 +49,34 @@ def compare(arms, scenarios=None):
             args += ["--subset", subset]
         for new, old in arms.values():
             for flag, runs in (("--condition", new), ("--reference", old)):
-                for run, condition in runs:
-                    link = results / run.name
+                for directory, condition in runs:
+                    link = results / directory.name
                     if not link.exists():
-                        link.symlink_to(run.resolve())
-                    args += [flag, f"{run.name}/{condition}"]
+                        link.symlink_to(directory.resolve())
+                    args += [flag, f"{directory.name}/{condition}"]
         subprocess.run([binary(), *map(str, args)], cwd=BENCHMARK, check=True, stdout=subprocess.DEVNULL)
         summaries = {MODELS[s["label"]]: s for s in json.loads((out / "summary.json").read_text())}
         mean = json.loads((out / "model_mean.json").read_text())
+        for line in (out / "attempts.jsonl").read_text().splitlines():
+            row = json.loads(line)
+            if row.get("model"):
+                summaries[MODELS[row["model"]]].setdefault("rows", []).append(row)
+    return summaries, mean
+
+
+def interval(difference):
+    return difference["mean"], difference["ci_low"], difference["ci_high"]
+
+
+def compare(arms, scenarios=None):
+    """arms: {model: (new runs, old runs)}. Returns {model: (point, lo, hi)},
+    the mean over models as (point, lo, hi), and {model: summary}; scenarios
+    limits the comparison to those scenario IDs."""
+    summaries, mean = run(arms, scenarios)
     per_model = {model: interval(s["macro_difference"]) for model, s in summaries.items()}
     return per_model, interval(mean["macro_difference"]), summaries
+
+
+def describe(groups, scenarios=None):
+    """groups: {model: runs}. Returns {model: summary} without a reference."""
+    return run({model: (runs, []) for model, runs in groups.items()}, scenarios)[0]
