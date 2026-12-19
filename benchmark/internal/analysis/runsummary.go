@@ -67,6 +67,9 @@ type Usage struct {
 	Unconfirmed    int     `json:"unconfirmed_attempts"`
 	TurnLimits     int     `json:"turn_limit_attempts"`
 	Timeouts       int     `json:"timeout_attempts"`
+	// Draft tokens of the multi-token-prediction head, summed over attempts.
+	Drafted       int `json:"draft_tokens"`
+	DraftAccepted int `json:"draft_tokens_accepted"`
 	// Mechanisms holds each mechanism's firings and the attempts it fired in.
 	Mechanisms map[string]MechanismUsage `json:"mechanisms,omitempty"`
 }
@@ -274,6 +277,8 @@ func usage(attempts []RunAttempt) Usage {
 		result.Turns += float64(attempt.Turns)
 		result.ToolCalls += float64(attempt.ToolCalls)
 		result.Seconds += attempt.Duration
+		result.Drafted += attempt.Drafted
+		result.DraftAccepted += attempt.DraftAccepted
 		result.Prompt += float64(attempt.Prompt)
 		result.Completion += float64(attempt.Completion)
 		result.PeakContext += float64(attempt.PeakContext)

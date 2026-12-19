@@ -130,10 +130,10 @@ func TestNewRunAttemptCountsChangesAndChecks(t *testing.T) {
 	assert.True(t, attempt.Overflow)
 
 	limited := RunAttempt{Scenario: "app", Termination: "turn_limit", AgentRan: true}
-	timedOut := RunAttempt{Scenario: "app", Termination: "timeout", AgentRan: true, Duration: 1800}
+	timedOut := RunAttempt{Scenario: "app", Termination: "timeout", AgentRan: true, Duration: 1800, Drafted: 10, DraftAccepted: 4}
 	usage := Summarize("prompt", []RunAttempt{attempt, limited, timedOut}, nil).Usage
 	assert.Equal(t, Usage{Attempts: 3, ToolCalls: 1, Seconds: 600, PeakContext: 31000.0 / 3, MaxPeakContext: 31000, Overflows: 1, Changes: 3,
-		FailedChanges: 2, Edits: 1, RolloutStatus: 1, Unconfirmed: 1, TurnLimits: 1, Timeouts: 1}, usage)
+		FailedChanges: 2, Edits: 1, RolloutStatus: 1, Unconfirmed: 1, TurnLimits: 1, Timeouts: 1, Drafted: 10, DraftAccepted: 4}, usage)
 }
 
 func TestSummarizePairsEndingSharesPerScenario(t *testing.T) {
