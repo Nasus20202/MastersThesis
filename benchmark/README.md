@@ -174,7 +174,12 @@ the macro score, full successes, mean turns and tokens, failed `kubectl`
 changes, use of `kubectl edit` and `kubectl rollout status`, and per-criterion
 pass rates; for the RAG condition, also search use and whether each search
 returned one of the scenario's source pages. `--reference` compares on the same
-scenarios with a paired bootstrap interval for the macro difference.
+scenarios with a paired bootstrap interval for the macro difference and for
+the shares of attempts ending at the turn limit and completed without full
+success. `--by-model` reports each model and the mean over models;
+`--base-model` counts a LoRA adapter's attempts as its base model's, so that
+the adapter pairs with the base. Study scripts call it through
+[`docs/research/analyze.py`](../docs/research/analyze.py).
 
 ```sh
 make analyze-runs ANALYZE_ARGS='--condition RUN/rag --reference RUN/prompt --out DIR'

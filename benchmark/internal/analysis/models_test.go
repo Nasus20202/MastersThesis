@@ -60,3 +60,8 @@ func TestByModelLeavesOutAttemptsWithoutAnAgentRun(t *testing.T) {
 	assert.Equal(t, 1, NotRun(attempts))
 	assert.InDelta(t, 1, MeanOverModels(attempts, nil).Macro, 1e-9)
 }
+
+func TestBaseModelDropsTheAdapterSuffix(t *testing.T) {
+	assert.Equal(t, "Qwen3.5-4B-Q4_K_M", BaseModel("Qwen3.5-4B-Q4_K_M-lora-qwen35-9b-data"))
+	assert.Equal(t, "Qwen3.5-4B-Q4_K_M", BaseModel("Qwen3.5-4B-Q4_K_M"))
+}
