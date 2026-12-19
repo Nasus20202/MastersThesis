@@ -8,15 +8,17 @@ Run from the repository root:
 
 import importlib.util
 import json
-import random
 import re
 import statistics
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).parent.parent))
+from analyze import compare  # noqa: E402
 
 HERE = Path(__file__).parent
 RAW = HERE / "raw" / "benchmark"
 SUITE = HERE.parent / "kaggle-development-suite" / "raw"
-SEED, RESAMPLES = 0, 10_000
 MECHANISMS = [
     "check_before_finishing",
     "patch_syntax_check",
@@ -113,38 +115,6 @@ def summary(data):
     }
 
 
-def differences(new, old):
-    """Per scenario, new's mean score minus old's."""
-    return [
-        statistics.mean(a["score"] for a in new[s]) - statistics.mean(a["score"] for a in old[s])
-        for s in new
-        if s in old
-    ]
-
-
-def bootstrap(pairs, rng):
-    """{model: diffs} -> {model: (point, lo, hi)} and the mean over models,
-    resampling scenarios within each model (D-049)."""
-    draws = {model: [] for model in pairs}
-    pooled = []
-    for _ in range(RESAMPLES):
-        means = []
-        for model, diffs in pairs.items():
-            means.append(statistics.mean(rng.choice(diffs) for _ in diffs))
-            draws[model].append(means[-1])
-        pooled.append(statistics.mean(means))
-
-    def interval(values, point):
-        values = sorted(values)
-        return point, values[int(0.025 * RESAMPLES)], values[int(0.975 * RESAMPLES) - 1]
-
-    points = {model: statistics.mean(diffs) for model, diffs in pairs.items()}
-    return (
-        {model: interval(draws[model], points[model]) for model in pairs},
-        interval(pooled, statistics.mean(points.values())),
-    )
-
-
 def criterion_rates(data, readiness):
     """Share of passed criteria among readiness criteria (id names
     readiness) or among the others."""
@@ -159,7 +129,6 @@ def criterion_rates(data, readiness):
 
 
 def main():
-    rng = random.Random(SEED)
     data = {}
     for model, (harness, ablation, suite) in RUNS.items():
         data[model] = {
@@ -184,19 +153,22 @@ def main():
             )
 
     print("\n## Paired differences per scenario, 95% bootstrap interval\n")
-    for new, old in [("Harness", "ablation"), ("Harness", "skill"), ("Harness", "RAG"), ("ablation", "skill"), ("ablation", "RAG")]:
-        pairs = {
-            model: differences(c[new], c[old])
-            for model, c in data.items()
-            if c[new] is not None and c[old] is not None
+    runs = {
+        model: {
+            "Harness": [(RAW / harness, "harness")],
+            "ablation": [(RAW / ablation, "harness")],
+            "skill": [(SUITE / suite, "skill")],
+            "RAG": [(SUITE / suite, "rag")],
         }
-        if not pairs:
-            continue
-        per_model, pooled = bootstrap(pairs, rng)
+        for model, (harness, ablation, suite) in RUNS.items()
+    }
+    for new, old in [("Harness", "ablation"), ("Harness", "skill"), ("Harness", "RAG"), ("ablation", "skill"), ("ablation", "RAG")]:
+        per_model, pooled, _ = compare({model: (r[new], r[old]) for model, r in runs.items()})
+        per_model = {model: per_model[model] for model in RUNS}
         print(f"### {new} − {old}\n")
         for model, (point, lo, hi) in per_model.items():
             print(f"- {model}: {point:+.3f} [{lo:+.3f}, {hi:+.3f}]")
-        print(f"- mean over {len(pairs)} models: {pooled[0]:+.3f} [{pooled[1]:+.3f}, {pooled[2]:+.3f}]\n")
+        print(f"- mean over {len(per_model)} models: {pooled[0]:+.3f} [{pooled[1]:+.3f}, {pooled[2]:+.3f}]\n")
 
     print("## Mechanism firings per attempt\n")
     print("| Model | Condition | " + " | ".join(MECHANISMS) + " |")
@@ -246,10 +218,13 @@ def main():
         for (weights, agent), d in conditions.items():
             s = summary(d)
             print(f"| {model} | {weights} | {agent} | {s['attempts']} | {s['macro']:.3f} | {s['full']} | {s['stopped']} | {s['limit']} |")
-        both = conditions.get(("fine-tuned", "Harness"))
-        if both:
-            for other in [("fine-tuned", "prompt"), ("base", "Harness")]:
-                per_model, _ = bootstrap({model: differences(both, conditions[other])}, rng)
+        if run:
+            others = {
+                ("fine-tuned", "prompt"): [(fine_tuning.RAW / r, "prompt") for r in whole[model]["qwen"]],
+                ("base", "Harness"): runs[model]["Harness"],
+            }
+            for other, old in others.items():
+                per_model, _, _ = compare({model: ([(RAW / run, "harness")], old)}, validation)
                 point, lo, hi = per_model[model]
                 print(f"\n- {model}, fine-tuned + Harness − {' + '.join(other)}: {point:+.3f} [{lo:+.3f}, {hi:+.3f}]")
         print()

@@ -10,12 +10,12 @@ chosen (D-063).
 
 - **The Qwen3.5 9B teacher's adapters help the Gemma students, not the Qwen
   students.** On the unseen validation scenarios they score +0.247 above the
-  base on Gemma 4 E2B (95% interval +0.000 to +0.469) and +0.111 on Gemma 4
+  base on Gemma 4 E2B (95% interval +0.010 to +0.469) and +0.111 on Gemma 4
   E4B, but only +0.010 and +0.014 on Qwen3.5 4B and 9B. Pooled over the four
-  models the gain is +0.095 (−0.006 to +0.195), not clearly above zero.
+  models the gain is +0.095 (−0.033 to +0.207), not clearly above zero.
 - **The DeepSeek V4.1 Flash teacher's adapters gain nothing** (pooled −0.003,
-  −0.069 to +0.062). On Gemma 4 E2B they score 0.299 below the Qwen teacher's
-  (−0.514 to −0.063); on the other models the two teachers cannot be told
+  −0.067 to +0.066). On Gemma 4 E2B they score 0.299 below the Qwen teacher's
+  (−0.514 to −0.076); on the other models the two teachers cannot be told
   apart.
 - **What the adapters change most is when the agent stops.** Gemma 4 E2B's
   base ends 39 of 48 attempts early, without a full repair, after 11 turns; its
@@ -86,7 +86,9 @@ are the benchmark's: 50 turns and 1,800 seconds per attempt, with a
 65,536-token context window (D-064). The score of an attempt is the weighted share of
 its passed checks; a model's macro score is the mean over scenarios of the
 scenario's mean score, from 0 to 1. Differences come with a 95% paired
-bootstrap interval over the 8 scenarios (10,000 draws, seed 1). "Stopped
+bootstrap interval over the 8 scenarios from the benchmark's `analyze`
+(D-049); the pooled difference averages the four models' differences in each
+scenario and resamples the scenarios. "Stopped
 early" counts attempts the agent ended with its own report and less than full
 marks.
 
@@ -118,11 +120,11 @@ Macro score, with full repairs out of attempts in brackets.
 
 | Model                   | Qwen teacher minus base   | DeepSeek teacher minus base | DeepSeek minus Qwen teacher |
 | ----------------------- | ------------------------- | --------------------------- | --------------------------- |
-| Gemma 4 E2B             | +0.247 (+0.000 to +0.469) | −0.052 (−0.149 to +0.035)   | −0.299 (−0.514 to −0.063)   |
-| Gemma 4 E4B             | +0.111 (−0.125 to +0.340) | +0.045 (−0.083 to +0.167)   | −0.066 (−0.222 to +0.132)   |
-| Qwen3.5 4B              | +0.010 (−0.128 to +0.153) | +0.038 (−0.111 to +0.187)   | +0.028 (−0.208 to +0.250)   |
-| Qwen3.5 9B              | +0.014 (−0.160 to +0.208) | −0.042 (−0.188 to +0.104)   | −0.056 (−0.194 to +0.083)   |
-| All four models, pooled | +0.095 (−0.006 to +0.195) | −0.003 (−0.069 to +0.062)   | −0.098 (−0.195 to +0.003)   |
+| Gemma 4 E2B             | +0.247 (+0.010 to +0.469) | −0.052 (−0.146 to +0.035)   | −0.299 (−0.514 to −0.076)   |
+| Gemma 4 E4B             | +0.111 (−0.118 to +0.333) | +0.045 (−0.083 to +0.167)   | −0.066 (−0.222 to +0.122)   |
+| Qwen3.5 4B              | +0.010 (−0.125 to +0.149) | +0.038 (−0.104 to +0.184)   | +0.028 (−0.201 to +0.250)   |
+| Qwen3.5 9B              | +0.014 (−0.160 to +0.201) | −0.042 (−0.188 to +0.104)   | −0.056 (−0.181 to +0.083)   |
+| All four models, pooled | +0.095 (−0.033 to +0.207) | −0.003 (−0.067 to +0.066)   | −0.098 (−0.196 to +0.024)   |
 
 - **The Qwen teacher's gain shrinks as the base gets stronger**: +0.247,
   +0.111, +0.010 and +0.014 for bases at 0.233, 0.639, 0.653 and 0.865.
@@ -188,18 +190,18 @@ interval:
 
 | Model                   | Qwen3.5 9B teacher        | DeepSeek teacher          |
 | ----------------------- | ------------------------- | ------------------------- |
-| Gemma 4 E2B             | +0.305 (+0.140 to +0.476) | +0.059 (−0.114 to +0.237) |
-| Gemma 4 E4B             | +0.204 (+0.029 to +0.375) | +0.154 (−0.048 to +0.346) |
-| Qwen3.5 4B              | +0.003 (−0.129 to +0.137) | −0.085 (−0.247 to +0.075) |
-| Qwen3.5 9B              | −0.021 (−0.092 to +0.032) | −0.100 (−0.211 to −0.003) |
-| All four models, pooled | +0.123 (+0.053 to +0.193) | +0.007 (−0.075 to +0.086) |
+| Gemma 4 E2B             | +0.305 (+0.136 to +0.474) | +0.059 (−0.114 to +0.230) |
+| Gemma 4 E4B             | +0.204 (+0.033 to +0.377) | +0.154 (−0.044 to +0.349) |
+| Qwen3.5 4B              | +0.003 (−0.130 to +0.136) | −0.085 (−0.245 to +0.075) |
+| Qwen3.5 9B              | −0.021 (−0.092 to +0.037) | −0.100 (−0.211 to −0.008) |
+| All four models, pooled | +0.123 (+0.043 to +0.200) | +0.007 (−0.095 to +0.107) |
 
 - **The Qwen teacher's Gemma adapters learn the training scenarios, and most
   of it carries over**: +0.305 and +0.204 here, the only per-model gains
   clearly above zero, against +0.247 and +0.111 on unseen scenarios. The Qwen
   bases have little room (0.848 and 0.982).
 - **The DeepSeek teacher's adapters gain less even where both teachers
-  trained** (−0.122 against the Qwen teacher's, −0.202 to −0.043). The stopping
+  trained** (−0.122 against the Qwen teacher's, −0.234 to −0.015). The stopping
   pattern holds here too: Gemma 4 E2B stops early in 26 of 38 (base), 1 (Qwen
   teacher) and 21 (DeepSeek teacher).
 
@@ -211,22 +213,22 @@ same model, adapter, sampling, limits and server:
 | Model       | Arm              | First run | Second run | Second minus first        |
 | ----------- | ---------------- | --------: | ---------: | ------------------------- |
 | Gemma 4 E2B | base             |     0.229 |      0.236 | +0.007 (−0.125 to +0.139) |
-| Gemma 4 E2B | Qwen teacher     |     0.611 |      0.347 | −0.264 (−0.486 to −0.083) |
+| Gemma 4 E2B | Qwen teacher     |     0.611 |      0.347 | −0.264 (−0.472 to −0.083) |
 | Gemma 4 E2B | DeepSeek teacher |     0.194 |      0.167 | −0.028 (−0.236 to +0.125) |
 | Gemma 4 E4B | base             |     0.667 |      0.611 | −0.056 (−0.333 to +0.236) |
 | Gemma 4 E4B | Qwen teacher     |     0.722 |      0.778 | +0.056 (−0.056 to +0.167) |
-| Gemma 4 E4B | DeepSeek teacher |     0.701 |      0.667 | −0.035 (−0.174 to +0.104) |
-| Qwen3.5 4B  | base             |     0.583 |      0.722 | +0.139 (−0.181 to +0.444) |
-| Qwen3.5 4B  | Qwen teacher     |     0.576 |      0.750 | +0.174 (+0.000 to +0.396) |
-| Qwen3.5 4B  | DeepSeek teacher |     0.708 |      0.674 | −0.035 (−0.188 to +0.104) |
+| Gemma 4 E4B | DeepSeek teacher |     0.701 |      0.667 | −0.035 (−0.174 to +0.111) |
+| Qwen3.5 4B  | base             |     0.583 |      0.722 | +0.139 (−0.167 to +0.431) |
+| Qwen3.5 4B  | Qwen teacher     |     0.576 |      0.750 | +0.174 (+0.021 to +0.396) |
+| Qwen3.5 4B  | DeepSeek teacher |     0.708 |      0.674 | −0.035 (−0.181 to +0.104) |
 | Qwen3.5 9B  | base             |     0.875 |      0.854 | −0.021 (−0.062 to +0.000) |
-| Qwen3.5 9B  | Qwen teacher     |     0.896 |      0.861 | −0.035 (−0.201 to +0.125) |
+| Qwen3.5 9B  | Qwen teacher     |     0.896 |      0.861 | −0.035 (−0.194 to +0.125) |
 | Qwen3.5 9B  | DeepSeek teacher |     0.889 |      0.757 | −0.132 (−0.410 to +0.083) |
 
 - **Two runs of one condition differ by 0.111 on average** (root mean square)
   and by up to 0.264. A difference of 0.1 to 0.2 between two single runs is
-  within this range, and the scenario bootstrap does not fully capture it: 1 of
-  these 12 intervals excludes zero and 2 touch it, where about 1 in 20 would
+  within this range, and the scenario bootstrap does not fully capture it: 2 of
+  these 12 intervals exclude zero and 1 touches it, where about 1 in 20 would
   be expected.
 - **The same scenario flips between runs**: the Gemma 4 E4B and Qwen3.5 4B
   bases move by a third or more on 6 of 8 scenarios.

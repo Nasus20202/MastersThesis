@@ -2,8 +2,8 @@
 
 Tables behind the [fine-tuning study](README.md) for Qwen3.5 9B, written by
 `python3 results.py --details`. The study holds the method and the
-analysis; intervals are 95% paired bootstraps over scenarios (10,000
-draws, seed 1).
+analysis; intervals are 95% paired bootstraps over scenarios from the
+benchmark's analyze command.
 
 ## Unseen scenarios
 
@@ -18,9 +18,9 @@ scenario pooled.
 
 | Difference                        |               Macro score |
 | --------------------------------- | ------------------------: |
-| Qwen3.5 9B teacher minus base     | +0.014 (−0.160 to +0.208) |
+| Qwen3.5 9B teacher minus base     | +0.014 (−0.160 to +0.201) |
 | DeepSeek teacher minus base       | −0.042 (−0.188 to +0.104) |
-| DeepSeek minus Qwen3.5 9B teacher | −0.056 (−0.194 to +0.083) |
+| DeepSeek minus Qwen3.5 9B teacher | −0.056 (−0.181 to +0.083) |
 
 Mean score per scenario, full repairs out of attempts in brackets:
 
@@ -44,7 +44,7 @@ nothing changed.
 | Arm                | 32K run | First 64K run | Second 64K run |        Second minus first |
 | ------------------ | ------: | ------------: | -------------: | ------------------------: |
 | Base               |   0.861 |         0.875 |          0.854 | −0.021 (−0.062 to +0.000) |
-| Qwen3.5 9B teacher |   0.806 |         0.896 |          0.861 | −0.035 (−0.201 to +0.125) |
+| Qwen3.5 9B teacher |   0.806 |         0.896 |          0.861 | −0.035 (−0.194 to +0.125) |
 | DeepSeek teacher   |   0.778 |         0.889 |          0.757 | −0.132 (−0.410 to +0.083) |
 
 ## Trained-on scenarios

@@ -54,7 +54,8 @@ that stopped too early.
 - **Timeouts.** Attempts that hit `context deadline exceeded` count as failures with score 0.
 - **Measures.** Macro score, full repairs, turn-limit endings, early stops (the agent's own
   final report with less than full marks), timeouts and mean turns, with runs pooled.
-  Per-scenario paired differences use 95% bootstrap intervals over the 8 scenarios.
+  Per-scenario paired differences use 95% bootstrap intervals over the 8 scenarios, from the
+  benchmark's `analyze` (D-049).
 
 ## Results
 
