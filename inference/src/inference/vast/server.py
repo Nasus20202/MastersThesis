@@ -17,7 +17,10 @@ REPOSITORY = "Nasus20202/MastersThesis"
 # Model downloads take most of the start; a host at 500 Mbps needs ~10 minutes.
 # The repository, uv and its Python add about a minute.
 START_TIMEOUT_SECONDS = 30 * 60
+# Waiting for Vast to pull the image and map ports should not hang forever.
+PORTS_TIMEOUT_SECONDS = 10 * 60
 POLL_SECONDS = 15
+FAILED_STATUSES = {"exited", "error", "offline"}
 
 
 @dataclass(frozen=True)
@@ -75,7 +78,7 @@ def start(offer: api.Offer, settings: Settings, llama_api_key: str, hf_token: st
     log(f"rented instance {instance_id} ({settings.label}); billed until destroyed")
     started = time.monotonic()
     try:
-        server = wait_for_ports(instance_id)
+        server = wait_for_ports(instance_id, started=started)
         wait_until_serving(server, llama_api_key, started)
         log("loading each model once")
         llama.load_models(server.llama_base_url, llama_api_key, settings.profiles)
@@ -93,9 +96,10 @@ def start(offer: api.Offer, settings: Settings, llama_api_key: str, hf_token: st
     return server
 
 
-def wait_for_ports(instance_id: int) -> Server:
+def wait_for_ports(instance_id: int, started: float | None = None) -> Server:
     """Waits until Vast has started the container and mapped both ports,
     logging every status the instance passes through."""
+    started = time.monotonic() if started is None else started
     last_status = ""
     while True:
         instance = api.show_instance(instance_id)
@@ -103,14 +107,23 @@ def wait_for_ports(instance_id: int) -> Server:
         if status != last_status:
             log(f"instance {instance_id} {status}")
             last_status = status
-        if instance.status == "exited":
-            raise RuntimeError(f"instance {instance_id} exited")
+        if instance.status in FAILED_STATUSES or instance.intended_status == "stopped":
+            raise RuntimeError(
+                f"instance {instance_id} failed to start "
+                f"(status={instance.status}, intended={instance.intended_status or 'unknown'})"
+            )
         chat, embedding = instance.host_port(8080), instance.host_port(8081)
         if instance.public_ip and chat and embedding:
             return Server(
                 instance_id=instance_id,
                 llama_base_url=f"http://{instance.public_ip}:{chat}",
                 embedding_base_url=f"http://{instance.public_ip}:{embedding}",
+            )
+        if time.monotonic() - started > PORTS_TIMEOUT_SECONDS:
+            minutes = PORTS_TIMEOUT_SECONDS // 60
+            raise TimeoutError(
+                f"instance {instance_id} did not map ports within {minutes} min "
+                f"(last status: {instance.status})"
             )
         time.sleep(POLL_SECONDS)
 

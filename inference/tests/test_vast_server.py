@@ -56,7 +56,14 @@ def test_the_instance_runs_the_image_of_a_local_cuda_run(monkeypatch):
     assert created["env"]["UV_VERSION"] == "0.13.12"
 
 
-def instance(status="running", ip="1.2.3.4", ports=None, message="", start_time=0.0):
+def instance(
+    status="running",
+    ip="1.2.3.4",
+    ports=None,
+    message="",
+    start_time=0.0,
+    intended_status="running",
+):
     return api.Instance(
         id=42,
         label="benchmark-run-1",
@@ -67,6 +74,7 @@ def instance(status="running", ip="1.2.3.4", ports=None, message="", start_time=
         price_per_hour=0.6,
         start_time=start_time,
         details={},
+        intended_status=intended_status,
     )
 
 
@@ -104,8 +112,26 @@ def test_the_urls_are_known_once_vast_maps_both_ports(monkeypatch, no_sleep, cap
 def test_an_instance_that_exits_while_starting_is_an_error(monkeypatch, no_sleep):
     monkeypatch.setattr(api, "show_instance", lambda _: instance("exited"))
 
-    with pytest.raises(RuntimeError, match="exited"):
+    with pytest.raises(RuntimeError, match="failed to start"):
         server.wait_for_ports(42)
+
+
+def test_a_stopped_loading_instance_fails_fast(monkeypatch, no_sleep):
+    monkeypatch.setattr(
+        api, "show_instance", lambda _: instance("loading", intended_status="stopped")
+    )
+
+    with pytest.raises(RuntimeError, match="intended=stopped"):
+        server.wait_for_ports(42)
+
+
+def test_wait_for_ports_times_out_instead_of_hanging(monkeypatch, no_sleep):
+    clock = itertools.count(0, 120)
+    monkeypatch.setattr(server.time, "monotonic", lambda: next(clock))
+    monkeypatch.setattr(api, "show_instance", lambda _: instance("loading"))
+
+    with pytest.raises(TimeoutError, match="did not map ports within 10 min"):
+        server.wait_for_ports(42, started=0)
 
 
 SERVER = server.Server(42, "http://chat", "http://embedding")
@@ -138,7 +164,7 @@ def test_a_server_that_never_answers_times_out_and_reports_its_last_output(
 
 def test_a_started_server_is_destroyed_on_failure_but_returned_when_it_serves(monkeypatch):
     monkeypatch.setattr(api, "create_instance", lambda *args, **kwargs: 42)
-    monkeypatch.setattr(server, "wait_for_ports", lambda _: SERVER)
+    monkeypatch.setattr(server, "wait_for_ports", lambda *args, **kwargs: SERVER)
     monkeypatch.setattr(server, "wait_until_serving", lambda *_: None)
     monkeypatch.setattr(llama, "load_models", lambda *_: None)
     monkeypatch.setattr(api, "destroy_instance", fails(AssertionError("destroyed")))

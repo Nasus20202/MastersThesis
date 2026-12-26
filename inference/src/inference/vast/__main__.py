@@ -51,6 +51,10 @@ def main() -> None:
         github.add_summary(f"## Vast.ai server stopped\n\n{lines}")
 
 
+# Try at most two offers if the cheapest host fails to schedule or boot.
+MAX_START_ATTEMPTS = 2
+
+
 def up(args: argparse.Namespace) -> None:
     offers = api.search_offers(args.gpu, args.max_price)
     server.log(f"{len(offers)} {args.gpu} offers at most ${args.max_price}/h")
@@ -68,14 +72,27 @@ def up(args: argparse.Namespace) -> None:
         uv_version=llama.uv_version(),
     )
     llama_api_key = os.environ["LLAMA_API_KEY"]
-    try:
-        started = server.start(offers[0], settings, llama_api_key, os.environ.get("HF_TOKEN", ""))
-    except BaseException:
-        github.add_summary(
-            "## Vast.ai server\n\n"
-            "The server did not start and the instance was destroyed; the job log shows why."
-        )
-        raise
+    hf_token = os.environ.get("HF_TOKEN", "")
+    candidates = offers[:MAX_START_ATTEMPTS]
+    for index, offer in enumerate(candidates, start=1):
+        try:
+            started = server.start(offer, settings, llama_api_key, hf_token)
+            break
+        except Exception as error:
+            if index < len(candidates):
+                server.log(f"offer {offer.id} failed ({error}); trying next offer")
+                continue
+            github.add_summary(
+                "## Vast.ai server\n\n"
+                "The server did not start and the instance was destroyed; the job log shows why."
+            )
+            raise
+        except BaseException:
+            github.add_summary(
+                "## Vast.ai server\n\n"
+                "The server did not start and the instance was destroyed; the job log shows why."
+            )
+            raise
     publish(started, server.provenance(started, settings, llama_api_key), args.server_json)
 
 

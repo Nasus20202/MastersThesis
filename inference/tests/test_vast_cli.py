@@ -74,6 +74,28 @@ def test_a_failed_up_says_the_instance_was_destroyed(monkeypatch, actions, keys)
     assert "instance was destroyed" in actions["summary"].read_text()
 
 
+def test_up_falls_back_to_the_second_offer_when_the_first_fails_to_start(
+    monkeypatch, tmp_path, actions, keys, published
+):
+    second = api.Offer(8, "RTX 5090", 0.59, "Quebec, CA", 0.99, 64, 800, 0.01)
+    tried = []
+
+    def start(offer, *_):
+        tried.append(offer.id)
+        if offer.id == OFFER.id:
+            raise RuntimeError("instance failed to start")
+        return SERVER
+
+    monkeypatch.setattr(api, "search_offers", lambda *_: [OFFER, second])
+    monkeypatch.setattr(llama, "uv_version", lambda: "0.13.12")
+    monkeypatch.setattr(server, "start", start)
+
+    run(monkeypatch, *UP, "--server-json", str(tmp_path / "server.json"))
+
+    assert tried == [OFFER.id, second.id]
+    assert "VAST_INSTANCE=42" in actions["output"].read_text()
+
+
 def test_use_publishes_a_serving_instance_started_earlier(
     monkeypatch, tmp_path, actions, keys, published
 ):

@@ -44,6 +44,7 @@ class Instance:
     price_per_hour: float
     start_time: float  # Unix seconds
     details: dict  # the full record, for provenance
+    intended_status: str = ""  # Vast's intended_status / cur_state: running, stopped, ...
 
     def host_port(self, port: int) -> str:
         mappings = self.ports.get(f"{port}/tcp") or []
@@ -112,6 +113,8 @@ def create_instance(
         runtype="args",
         onstart_cmd="bash",
         args=["-c", command],
+        # Fail fast if scheduling fails rather than creating a stopped instance.
+        cancel_unavail=True,
         # A "-p HOST:CONTAINER" key opens a port; Vast maps it to a random public port.
         env={"-p 8080:8080": "1", "-p 8081:8081": "1", **env},
     )
@@ -132,6 +135,7 @@ def show_instance(instance_id: int) -> Instance:
         price_per_hour=record.get("dph_total") or 0.0,
         start_time=record.get("start_date") or 0.0,
         details=record,
+        intended_status=record.get("intended_status") or record.get("cur_state") or "",
     )
 
 
