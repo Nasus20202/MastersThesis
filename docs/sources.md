@@ -49,7 +49,7 @@ The pinned Kubernetes website repository is licensed under Creative Commons Attr
 | [Qwen 3.5 4B](https://huggingface.co/unsloth/Qwen3.5-4B-MTP-GGUF) and [9B](https://huggingface.co/unsloth/Qwen3.5-9B-MTP-GGUF) MTP GGUF artifacts                                                                                                                   | MTP-enabled Qwen 3.5 target artifacts                                                                                | Runtime artifact source           |
 | [Hugging Face Hub CLI documentation](https://huggingface.co/docs/huggingface_hub/index)                                                                                                                                                                             | Model download tooling                                                                                               | Tooling reference                 |
 | [EmbeddingGemma model card](https://ai.google.dev/gemma/docs/embeddinggemma/model_card)                                                                                                                                                                             | Embedding model for semantic and hybrid retrieval and its recommended query and document prompts                     | Retrieval model reference         |
-| [ggml-org EmbeddingGemma 300M QAT Q8_0 GGUF](https://huggingface.co/ggml-org/embeddinggemma-300m-qat-q8_0-GGUF/tree/66f974f8cd48cc3b9c41c516b95508e75b4bee64)                                                                                                       | Served embedding artifact `embeddinggemma-300m-qat-Q8_0.gguf` at revision `66f974f8cd48cc3b9c41c516b95508e75b4bee64` | Development retrieval artifact    |
+| [ggml-org EmbeddingGemma 300M QAT Q8_0 GGUF](https://huggingface.co/ggml-org/embeddinggemma-300m-qat-q8_0-GGUF/tree/66f974f8cd48cc3b9c41c516b95508e75b4bee64)                                                                                                       | Served embedding artifact `embeddinggemma-300m-qat-Q8_0.gguf` at revision `66f974f8cd48cc3b9c41c516b95508e75b4bee64` | Frozen final evaluation artifact  |
 | [EmbeddingGemma: Powerful and Lightweight Text Representations](https://arxiv.org/abs/2509.20354)                                                                                                                                                                   | Research and technical background for EmbeddingGemma                                                                 | Background source                 |
 | [DeepSeek API documentation](https://api-docs.deepseek.com/)                                                                                                                                                                                                        | DeepSeek V4.1 Flash as a training teacher through the official API, thinking mode at the default effort              | Model reference                   |
 | [Gemma 4 LoRA and QLoRA fine-tuning guide](https://ai.google.dev/gemma/docs/core/huggingface_text_finetune_qlora), read 2026-11-25                                                                                                                                  | Training values of the adapters: weight decay, gradient clipping, warm-up and schedule (D-059)                       | Training reference                |
@@ -66,14 +66,15 @@ The pinned Kubernetes website repository is licensed under Creative Commons Attr
 
 ## Execution environment
 
-| Source                                                                                 | Used for                                                                       | Status                           |
-| -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------- |
-| [Docker documentation](https://docs.docker.com/)                                       | Container execution and sandboxing concepts                                    | Technical reference              |
-| [Docker Engine security documentation](https://docs.docker.com/engine/security/)       | Sandbox isolation and security boundaries                                      | Technical reference              |
-| [Go documentation](https://go.dev/doc/)                                                | Go language and tooling used by the benchmark runner                           | Technical reference              |
-| [SQLite FTS5 documentation](https://www.sqlite.org/fts5.html)                          | Lexical full-text search with BM25 ranking in the retrieval index              | Technical reference              |
-| [sqlite-vec v0.1.6](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.6)          | Exact vector search in the retrieval index, linked through its Go cgo bindings | Development retrieval dependency |
-| [mattn/go-sqlite3 v1.14.52](https://github.com/mattn/go-sqlite3/releases/tag/v1.14.52) | SQLite driver for the retrieval index, built with the `sqlite_fts5` tag        | Development retrieval dependency |
+| Source                                                                                     | Used for                                                                       | Status                             |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | ---------------------------------- |
+| [Docker documentation](https://docs.docker.com/)                                           | Container execution and sandboxing concepts                                    | Technical reference                |
+| [Docker Engine security documentation](https://docs.docker.com/engine/security/)           | Sandbox isolation and security boundaries                                      | Technical reference                |
+| [Go documentation](https://go.dev/doc/)                                                    | Go language and tooling used by the benchmark runner                           | Technical reference                |
+| [SQLite FTS5 documentation](https://www.sqlite.org/fts5.html)                              | Lexical full-text search with BM25 ranking in the retrieval index              | Technical reference                |
+| [sqlite-vec v0.1.6](https://github.com/asg017/sqlite-vec/releases/tag/v0.1.6)              | Exact vector search in the retrieval index, linked through its Go cgo bindings | Frozen final evaluation dependency |
+| [mattn/go-sqlite3 v1.14.52](https://github.com/mattn/go-sqlite3/releases/tag/v1.14.52)     | SQLite driver for the retrieval index, built with the `sqlite_fts5` tag        | Frozen final evaluation dependency |
+| [Vast.ai pricing and billing documentation](https://docs.vast.ai/guides/instances/pricing) | Rented RTX 3090 GPU inference infrastructure for the final experiment (D-076)  | Final evaluation infrastructure    |
 
 ## Research-method sources
 
@@ -100,7 +101,7 @@ The pinned Kubernetes website repository is licensed under Creative Commons Attr
 
 These sources inform the design of the benchmark and adaptation conditions. They do not determine the final scenario format, scoring method, repetition count or implementation.
 
-The final protocol must be approved separately and recorded in [decision-log.md](decision-log.md).
+The final protocol is frozen and recorded in [decision-log.md](decision-log.md) (D-075, D-076).
 
 ## Source status
 

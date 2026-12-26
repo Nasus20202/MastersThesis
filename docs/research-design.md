@@ -15,7 +15,7 @@ The current research questions are:
 3. How consistently does each adaptation method perform across repeated runs?
 4. What time, tool-use and computational-cost trade-offs accompany the effectiveness and stability of each method?
 
-These questions describe the current research framing. They may be refined before the final evaluation protocol is frozen.
+These four questions are frozen for the final evaluation (D-075).
 
 ## Hypothesis
 
@@ -75,8 +75,8 @@ The final evaluation runs on held-out scenarios whose faults do not occur in the
 
 Condition differences are reported as paired differences per scenario with a 95% bootstrap interval (D-049).
 
-The hardware of the final evaluation is open ([decision log](decision-log.md#open-decisions)).
+The final experiment runs on Vast.ai RTX 3090 (24 GB) instances across eight rentals with instance reuse, using one hardware type for every model and condition (D-076). Pre-freeze predictions and decision rules are recorded in [the final predictions](research/final-predictions/README.md) (D-074).
 
-The final benchmark, conditions and evaluation protocol are frozen before the final evaluation. Final results must not be used to change the protocol retrospectively.
+The final benchmark, conditions and evaluation protocol are frozen before the final evaluation (#29, D-075, D-076). Final results must not be used to change the protocol retrospectively.
 
 Research and technical decisions are recorded in the [decision log](decision-log.md), with supporting references collected in [sources.md](sources.md).
