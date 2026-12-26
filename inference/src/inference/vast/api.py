@@ -9,6 +9,9 @@ from vastai import VastAI
 
 # Disk to rent with the instance, in GB: every model profile and the embedding model fit.
 DISK_GB = 80
+# Cap download billing ($/GB) so low hourly offers with $0.04-$0.05/GB egress
+# do not inflate model-download costs.
+MAX_DOWNLOAD_COST_PER_GB = 0.02
 
 
 @dataclass(frozen=True)
@@ -20,12 +23,13 @@ class Offer:
     reliability: float
     ram_gb: int
     download_mbps: int
+    download_cost_per_gb: float = 0.0
 
     def describe(self) -> str:
         return (
             f"{self.gpu_name}, ${self.price_per_hour:.3f}/h, {self.location}, "
             f"reliability {self.reliability:.1%}, {self.ram_gb} GB RAM, "
-            f"{self.download_mbps} Mbps down"
+            f"{self.download_mbps} Mbps down (${self.download_cost_per_gb:.3f}/GB)"
         )
 
 
@@ -57,7 +61,8 @@ def search_offers(gpu_name: str, max_price: float) -> list[Offer]:
     """On-demand single-GPU offers under max_price $/h, cheapest first, on
     verified hosts (the SDK's default) with a CUDA 12.8 driver (the llama.cpp
     image's), the disk for the models, 64 GB host RAM for llama.cpp's prompt
-    caches, a fast download for the models and two open ports."""
+    caches, a fast reasonably priced download outside mainland China (where
+    Hugging Face and GitHub downloads stall or fail) and two open ports."""
     query = " ".join(
         [
             f"gpu_name={gpu_name.replace(' ', '_')}",
@@ -69,6 +74,8 @@ def search_offers(gpu_name: str, max_price: float) -> list[Offer]:
             f"disk_space>={DISK_GB}",
             "cpu_ram>=64",  # GB
             "inet_down>=500",  # Mbps
+            f"inet_down_cost<={MAX_DOWNLOAD_COST_PER_GB}",  # $/GB
+            "geolocation!=CN",
             "direct_port_count>=2",
         ]
     )
@@ -84,6 +91,7 @@ def search_offers(gpu_name: str, max_price: float) -> list[Offer]:
             reliability=offer.get("reliability2") or offer.get("reliability") or 0.0,
             ram_gb=round(offer["cpu_ram"] / 1000),
             download_mbps=round(offer["inet_down"]),
+            download_cost_per_gb=float(offer.get("inet_down_cost") or 0.0),
         )
         for offer in offers
     ]
