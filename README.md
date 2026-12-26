@@ -26,7 +26,9 @@ make check             # tests, lint, formatting and corpus validation
 ## Repository
 
 - [`benchmark/`](benchmark/README.md): Go runner and terminal results browser.
-- [`benchmark/scenarios/`](benchmark/scenarios): incident definitions, faults, expected repairs and grading.
+- [`benchmark/scenarios/`](benchmark/scenarios): development incident definitions, faults, expected repairs and grading.
+- [`benchmark/scenarios-held-out/`](benchmark/scenarios-held-out): held-out incident definitions used for the final evaluation.
+- [`inference/`](inference/): `llama.cpp` model serving locally and on Kaggle, Modal and Vast.ai.
 - [`finetune/`](finetune/README.md): LoRA fine-tuning of the local models on agent trajectories, and the check that an adapter works on the served model.
 - [`docs/`](docs/README.md): research design, benchmark contract, technology stack and decision log.
 - [`docs/research/`](docs/research/): one study per topic, preserving its raw evidence.
