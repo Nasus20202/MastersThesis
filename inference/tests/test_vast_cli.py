@@ -77,20 +77,40 @@ def test_a_failed_up_says_the_instance_was_destroyed(monkeypatch, actions, keys)
 def test_use_publishes_a_serving_instance_started_earlier(
     monkeypatch, tmp_path, actions, keys, published
 ):
+    loaded = []
     monkeypatch.setattr(server, "wait_for_ports", lambda _: SERVER)
     monkeypatch.setattr(llama, "healthy", lambda *_: True)
+    monkeypatch.setattr(llama, "load_models", lambda *args: loaded.append(args))
 
-    run(monkeypatch, "use", "42", "--server-json", str(tmp_path / "server.json"))
+    run(
+        monkeypatch,
+        "use",
+        "42",
+        "--profiles",
+        "qwen35-9b",
+        "--server-json",
+        str(tmp_path / "server.json"),
+    )
 
+    assert loaded == [("http://1.2.3.4:41000", "key", "qwen35-9b")]
     assert "EMBEDDING_BASE_URL=http://1.2.3.4:41001" in actions["output"].read_text()
 
 
 def test_use_refuses_an_instance_that_does_not_serve(monkeypatch, keys):
     monkeypatch.setattr(server, "wait_for_ports", lambda _: SERVER)
-    monkeypatch.setattr(llama, "healthy", lambda *_: False)
+    monkeypatch.setattr(llama, "healthy", lambda url, _: url == SERVER.llama_base_url)
 
     with pytest.raises(SystemExit, match="instance 42 does not serve"):
         run(monkeypatch, "use", "42")
+
+
+def test_use_fails_fast_when_the_requested_profile_does_not_load(monkeypatch, keys):
+    monkeypatch.setattr(server, "wait_for_ports", lambda _: SERVER)
+    monkeypatch.setattr(llama, "healthy", lambda *_: True)
+    monkeypatch.setattr(llama, "load_models", fails(RuntimeError("adapter missing")))
+
+    with pytest.raises(RuntimeError, match="adapter missing"):
+        run(monkeypatch, "use", "42", "--profiles", "qwen35-9b-lora-qwen35-9b-data")
 
 
 def test_down_label_destroys_every_instance_of_the_run(monkeypatch, actions):

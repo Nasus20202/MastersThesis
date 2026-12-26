@@ -143,6 +143,7 @@ def provenance(server: Server, settings: Settings | None, llama_api_key: str) ->
     hardware = [
         "id", "label", "machine_id", "host_id", "gpu_name", "gpu_ram", "cpu_name", "cpu_ram",
         "cuda_max_good", "driver_version", "geolocation", "dph_total", "reliability2", "inet_down",
+        "inet_down_cost",
     ]  # fmt: skip
     return {
         "provider": "vast",

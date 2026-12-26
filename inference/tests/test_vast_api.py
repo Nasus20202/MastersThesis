@@ -55,7 +55,7 @@ def vast(monkeypatch):
 def test_offers_are_searched_for_the_named_gpu_under_the_price_cheapest_first(vast):
     vast.offers = [
         {"id": 7, "gpu_name": "RTX 5090", "dph_total": 0.556, "geolocation": "Poland, PL",
-         "reliability2": 0.995, "cpu_ram": 128000, "inet_down": 912.4},
+         "reliability2": 0.995, "cpu_ram": 128000, "inet_down": 912.4, "inet_down_cost": 0.003},
         {"id": 8, "gpu_name": "RTX 5090", "dph_total": 0.6, "cpu_ram": 64000, "inet_down": 600,
          "reliability": 0.99},
     ]  # fmt: skip
@@ -63,19 +63,23 @@ def test_offers_are_searched_for_the_named_gpu_under_the_price_cheapest_first(va
     offers = api.search_offers("RTX 5090", 0.65)
 
     _, search = vast.calls[0]
-    assert "gpu_name=RTX_5090" in search["query"].split()
-    assert "dph_total<=0.65" in search["query"].split()
-    assert "num_gpus=1" in search["query"].split()
+    terms = search["query"].split()
+    assert "gpu_name=RTX_5090" in terms
+    assert "dph_total<=0.65" in terms
+    assert "num_gpus=1" in terms
+    assert f"inet_down_cost<={api.MAX_DOWNLOAD_COST_PER_GB}" in terms
+    assert "geolocation!=CN" in terms
     assert search["order"] == "dph_total" and search["storage"] == api.DISK_GB
-    assert offers[0] == api.Offer(7, "RTX 5090", 0.556, "Poland, PL", 0.995, 128, 912)
+    assert offers[0] == api.Offer(7, "RTX 5090", 0.556, "Poland, PL", 0.995, 128, 912, 0.003)
     assert offers[1].location == "unknown location" and offers[1].reliability == 0.99
+    assert offers[1].download_cost_per_gb == 0.0
 
 
 def test_an_offer_describes_what_a_run_rents():
-    offer = api.Offer(7, "RTX 5090", 0.556, "Poland, PL", 0.995, 128, 912)
+    offer = api.Offer(7, "RTX 5090", 0.556, "Poland, PL", 0.995, 128, 912, 0.003)
 
     assert offer.describe() == (
-        "RTX 5090, $0.556/h, Poland, PL, reliability 99.5%, 128 GB RAM, 912 Mbps down"
+        "RTX 5090, $0.556/h, Poland, PL, reliability 99.5%, 128 GB RAM, 912 Mbps down ($0.003/GB)"
     )
 
 
