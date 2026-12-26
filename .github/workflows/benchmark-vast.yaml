@@ -99,6 +99,10 @@ on:
         description: Keep a rented instance after the run, for further runs with instance
         type: boolean
         default: false
+      destroy_instance:
+        description: Destroy the reused instance after this run (even on failure); only used with instance
+        type: boolean
+        default: false
       extra_profiles:
         description: Additional model profiles to download onto a new instance (comma-separated, e.g. the matching *-lora-qwen35-9b-data profile so fine-tuning can reuse this instance)
         default: ""
@@ -185,12 +189,13 @@ jobs:
       llama_api_key: ${{ secrets.LLAMA_API_KEY }}
 
   # A rented instance is billed until destroyed, so this job runs after
-  # failures and cancellations too. keep spares the instance only when the
-  # start and the benchmark succeeded; a reused instance is never destroyed.
+  # failures and cancellations too. keep spares a fresh instance only when the
+  # start and the benchmark succeeded; a reused instance is destroyed only when
+  # destroy_instance is set.
   inference-down:
     name: Stop Vast inference
     needs: [inference-up, benchmark]
-    if: ${{ always() && !inputs.instance }}
+    if: ${{ always() && (!inputs.instance || inputs.destroy_instance) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
@@ -205,15 +210,19 @@ jobs:
           enable-cache: true
           cache-dependency-glob: uv.lock
 
-      # By label, so an instance rented by a cancelled start goes too.
+      # Fresh rentals are destroyed by label so a cancelled start is cleaned up
+      # too; reused instances are destroyed by explicit ID.
       - name: Destroy instance
         env:
           VAST_API_KEY: ${{ secrets.VAST_API_KEY }}
-          KEEP: ${{ inputs.keep && needs.inference-up.result == 'success' && needs.benchmark.result == 'success' }}
+          KEEP: ${{ !inputs.instance && inputs.keep && needs.inference-up.result == 'success' && needs.benchmark.result == 'success' }}
           INSTANCE: ${{ needs.inference-up.outputs.instance }}
+          REUSED_INSTANCE: ${{ inputs.instance }}
         run: |
-          if [[ "$KEEP" == true ]]; then
-            message="Vast instance $INSTANCE keeps running and billing. Use it with instance=$INSTANCE; destroy it from inference/ with: uv run python -m inference.vast down $INSTANCE"
+          if [[ -n "$REUSED_INSTANCE" ]]; then
+            uv run --project inference --locked python -m inference.vast down "$REUSED_INSTANCE"
+          elif [[ "$KEEP" == true ]]; then
+            message="Vast instance $INSTANCE keeps running and billing. Use it with instance=$INSTANCE; destroy it on the last run with destroy_instance=true or locally with: uv run python -m inference.vast down $INSTANCE"
             echo "::warning title=Instance kept::$message"
             printf '## Vast.ai server kept\n\n%s\n' "$message" >>"$GITHUB_STEP_SUMMARY"
           else
