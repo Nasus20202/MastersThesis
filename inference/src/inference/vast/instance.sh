@@ -29,4 +29,4 @@ tar -xzf "/tmp/$uv_archive" -C /usr/local/bin --strip-components 1
 
 cd /repository/inference
 uv run --locked python -m inference.models --profiles "$PROFILES" --embedding --models-dir /models
-exec ./serve.sh all
+exec bash ./serve.sh all
