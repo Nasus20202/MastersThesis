@@ -93,6 +93,7 @@ def test_an_instance_runs_the_command_as_the_images_entrypoint_with_both_ports_o
     assert (instance_id, offer_id) == (42, 7)
     assert created["runtype"] == "args"
     assert created["onstart_cmd"] == "bash" and created["args"] == ["-c", "echo hi"]
+    assert created["cancel_unavail"] is True
     assert created["env"] == {"-p 8080:8080": "1", "-p 8081:8081": "1", "PROFILES": "qwen35-9b"}
     assert created["disk"] == api.DISK_GB and created["label"] == "benchmark-run-1"
 
