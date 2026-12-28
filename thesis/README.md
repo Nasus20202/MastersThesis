@@ -7,7 +7,8 @@ root, run `make thesis` and open `thesis/thesis.pdf`. To rebuild automatically
 as you write, run `typst watch thesis/main.typ thesis/thesis.pdf`.
 
 The [GitHub build](../.github/workflows/thesis.yaml) uses Liberation Sans for
-preview. Check the final page breaks locally with Arial before submitting.
+preview. Run `make thesis THESIS_FONT="Liberation Sans"` to reproduce that
+preview locally. Check the final page breaks with Arial before submitting.
 
 ## Where to write
 

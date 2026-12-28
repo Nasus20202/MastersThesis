@@ -26,7 +26,7 @@
   // Leading is the gap between text boxes. Target 1.5 times Arial's
   // 11.5 pt single-line pitch, not an additional 1.5 em of whitespace.
   set text(
-    lang: "pl", font: ("Arial", "Liberation Sans"), size: 10pt,
+    lang: "pl", font: sys.inputs.at("font", default: ("Arial", "Liberation Sans")), size: 10pt,
     top-edge: 0.905em, bottom-edge: -0.212em,
   )
   set par(
