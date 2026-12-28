@@ -16,24 +16,24 @@ import (
 // per-scenario mean scores. Reference columns are the reference condition's
 // results on the same scenarios.
 type RunSummary struct {
-	Label                   string      `json:"label"`
-	Attempts                int         `json:"attempts"`
-	Macro                   float64     `json:"macro"`
-	MacroInterval           *Interval   `json:"macro_interval,omitempty"`
-	FullSuccess             int         `json:"full_success"`
-	FullSuccessRateInterval *Interval   `json:"full_success_rate_interval,omitempty"`
-	AgentNotRun             int         `json:"agent_not_run"`
-	SearchAttempts          int         `json:"search_attempts"`
-	Searches                int         `json:"searches"`
-	SearchesBeforeChange    int         `json:"searches_before_change"`
-	SearchErrors            int         `json:"search_errors"`
-	SourceHits              int         `json:"source_hits"`
-	SourceAttempts          int         `json:"source_retrieved_attempts"`
-	MacroDifference         *Difference `json:"macro_difference,omitempty"`
+	Label                   string    `json:"label"`
+	Attempts                int       `json:"attempts"`
+	Macro                   float64   `json:"macro"`
+	MacroInterval           *Interval `json:"macro_interval,omitempty"`
+	FullSuccess             int       `json:"full_success"`
+	FullSuccessRateInterval *Interval `json:"full_success_rate_interval,omitempty"`
+	AgentNotRun             int       `json:"agent_not_run"`
+	SearchAttempts          int       `json:"search_attempts"`
+	Searches                int       `json:"searches"`
+	SearchesBeforeChange    int       `json:"searches_before_change"`
+	SearchErrors            int       `json:"search_errors"`
+	SourceHits              int       `json:"source_hits"`
+	SourceAttempts          int       `json:"source_retrieved_attempts"`
+	MacroDifference         *Interval `json:"macro_difference,omitempty"`
 	// Share of attempts per scenario ending at the turn limit, and completed
 	// without full success, minus the reference's.
-	TurnLimitDifference   *Difference     `json:"turn_limit_difference,omitempty"`
-	UnconfirmedDifference *Difference     `json:"unconfirmed_difference,omitempty"`
+	TurnLimitDifference   *Interval       `json:"turn_limit_difference,omitempty"`
+	UnconfirmedDifference *Interval       `json:"unconfirmed_difference,omitempty"`
 	Usage                 Usage           `json:"usage"`
 	ReferenceUsage        *Usage          `json:"reference_usage,omitempty"`
 	Criteria              []CriterionRate `json:"criteria"`
@@ -48,9 +48,6 @@ type Interval struct {
 	Low       float64 `json:"ci_low"`
 	High      float64 `json:"ci_high"`
 }
-
-// Difference uses paired differences on shared scenarios as its observations.
-type Difference = Interval
 
 // Usage covers attempts where the agent ran. Unconfirmed counts completed
 // attempts without full success: a repair the grader did not confirm.
@@ -222,7 +219,7 @@ func indicator(condition bool) float64 {
 
 // pairedBy is the mean over shared scenarios of value's per-scenario mean
 // minus the reference's, with its bootstrap interval.
-func pairedBy(attempts, reference []RunAttempt, value func(RunAttempt) float64) *Difference {
+func pairedBy(attempts, reference []RunAttempt, value func(RunAttempt) float64) *Interval {
 	means, referenceMeans := scenarioValues(attempts, value), scenarioValues(reference, value)
 	var differences []float64
 	for scenario, score := range means {

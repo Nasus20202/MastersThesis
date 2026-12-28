@@ -18,7 +18,7 @@ type ModelMean struct {
 	FullSuccessRateInterval *Interval          `json:"full_success_rate_interval,omitempty"`
 	ReferenceMacro          *float64           `json:"reference_macro,omitempty"`
 	ReferenceMacros         map[string]float64 `json:"reference_macros,omitempty"`
-	Difference              *Difference        `json:"macro_difference,omitempty"`
+	Difference              *Interval          `json:"macro_difference,omitempty"`
 }
 
 // ByModel splits attempts by the model that ran them, in model order.

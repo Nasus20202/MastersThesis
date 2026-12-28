@@ -13,9 +13,9 @@ full_success, usage, scenarios, ...) plus "rows": its attempts as analyze
 flattens them (attempts.jsonl). Attempts whose agent never ran (scenario setup
 failed) belong to no model and are left out.
 
-The scenarios argument selects the corpus directory relative to benchmark/.
-Existing studies also pass a collection of scenario IDs to filter the default
-corpus, or None to use all of it.
+By default, analyze uses the scenarios/ corpus. Pass a collection of scenario
+IDs to filter that corpus, or a directory such as "scenarios-held-out" to
+choose a different corpus under benchmark/.
 """
 
 import json
@@ -40,7 +40,7 @@ def binary():
     return out
 
 
-def run(arms, scenarios="scenarios"):
+def run(arms, scenarios=None):
     """analyze --by-model on arms {model: (runs, reference runs)}; returns
     {model: summary with rows} and the mean over models."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -74,7 +74,7 @@ def interval(difference):
     return difference["mean"], difference["ci_low"], difference["ci_high"]
 
 
-def compare(arms, scenarios="scenarios"):
+def compare(arms, scenarios=None):
     """arms: {model: (new runs, old runs)}. Returns {model: (point, lo, hi)},
     the mean over models as (point, lo, hi), and {model: summary}."""
     summaries, mean = run(arms, scenarios)
@@ -82,6 +82,6 @@ def compare(arms, scenarios="scenarios"):
     return per_model, interval(mean["macro_difference"]), summaries
 
 
-def describe(groups, scenarios="scenarios"):
+def describe(groups, scenarios=None):
     """groups: {model: runs}. Returns {model: summary} without a reference."""
     return run({model: (runs, []) for model, runs in groups.items()}, scenarios)[0]

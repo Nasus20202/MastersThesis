@@ -21,7 +21,7 @@ func TestConditionIntervalsWeightScenariosEqually(t *testing.T) {
 	assert.Equal(t, &Interval{Scenarios: 2, Mean: 0.5, Low: 0.25, High: 0.75}, summary.MacroInterval)
 	assert.Equal(t, &Interval{Scenarios: 2, Mean: 0.25, Low: 0, High: 0.5}, summary.FullSuccessRateInterval)
 	assert.Equal(t, 1, summary.FullSuccess)
-	assert.Equal(t, &Difference{Scenarios: 1, Mean: 0.75, Low: 0.75, High: 0.75}, summary.MacroDifference)
+	assert.Equal(t, &Interval{Scenarios: 1, Mean: 0.75, Low: 0.75, High: 0.75}, summary.MacroDifference)
 }
 
 func TestSingleScenarioResamplesTheMeanOfRepeats(t *testing.T) {
@@ -74,7 +74,7 @@ func TestModelIntervalsAverageModelsWithinEachScenario(t *testing.T) {
 
 	assert.Equal(t, &Interval{Scenarios: 2, Mean: 0.5, Low: 0.25, High: 0.75}, models.MacroInterval)
 	assert.Equal(t, &Interval{Scenarios: 2, Mean: 0.3125, Low: 0, High: 0.625}, models.FullSuccessRateInterval)
-	assert.Equal(t, &Difference{Scenarios: 1, Mean: -1, Low: -1, High: -1}, models.Difference)
+	assert.Equal(t, &Interval{Scenarios: 1, Mean: -1, Low: -1, High: -1}, models.Difference)
 }
 
 func TestConditionIntervalsUseSeededBootstrapRegardlessOfInputOrder(t *testing.T) {

@@ -193,7 +193,7 @@ func printIntervals(output io.Writer, label string, macro, full *analysis.Interv
 		label, macro.Scenarios, macro.Mean, macro.Low, macro.High, full.Mean, full.Low, full.High)
 }
 
-func differenceColumns(difference *analysis.Difference) (string, string) {
+func differenceColumns(difference *analysis.Interval) (string, string) {
 	if difference == nil {
 		return "-", "-"
 	}

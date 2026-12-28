@@ -148,6 +148,6 @@ func TestHelpListsTheOptions(t *testing.T) {
 func TestDifferenceColumnsShowADashWithoutAReference(t *testing.T) {
 	difference, interval := differenceColumns(nil)
 	assert.Equal(t, [2]string{"-", "-"}, [2]string{difference, interval})
-	difference, interval = differenceColumns(&analysis.Difference{Mean: 0.25, Low: -0.1, High: 0.5})
+	difference, interval = differenceColumns(&analysis.Interval{Mean: 0.25, Low: -0.1, High: 0.5})
 	assert.Equal(t, [2]string{"+0.250", "[-0.100, +0.500]"}, [2]string{difference, interval})
 }
