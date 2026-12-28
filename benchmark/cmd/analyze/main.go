@@ -181,7 +181,16 @@ func printModelMean(output io.Writer, summaries []analysis.RunSummary, mean anal
 	difference, interval := differenceColumns(mean.Difference)
 	fmt.Fprintf(table, "mean over %d models\t\t%.3f\t\t%s\t%s\t%s\t\n", len(mean.Models), mean.Macro, referenceMacro, difference, interval)
 	_ = table.Flush()
+	printIntervals(output, "mean over models", mean.MacroInterval, mean.FullSuccessRateInterval)
 	fmt.Fprintln(output)
+}
+
+func printIntervals(output io.Writer, label string, macro, full *analysis.Interval) {
+	if macro == nil || full == nil {
+		return
+	}
+	fmt.Fprintf(output, "%s (95%% CI over scenarios, n=%d): macro %.3f [%.3f, %.3f], full success rate %.3f [%.3f, %.3f]\n",
+		label, macro.Scenarios, macro.Mean, macro.Low, macro.High, full.Mean, full.Low, full.High)
 }
 
 func differenceColumns(difference *analysis.Difference) (string, string) {
@@ -193,6 +202,7 @@ func differenceColumns(difference *analysis.Difference) (string, string) {
 
 func printRunSummary(output io.Writer, summary analysis.RunSummary, reference string) {
 	fmt.Fprintf(output, "%s: %d attempts, macro %.3f, full success %d/%d, agent not run %d\n", summary.Label, summary.Attempts, summary.Macro, summary.FullSuccess, summary.Attempts, summary.AgentNotRun)
+	printIntervals(output, summary.Label, summary.MacroInterval, summary.FullSuccessRateInterval)
 	if summary.Searches > 0 {
 		fmt.Fprintf(output, "searches: %d in %d/%d attempts, %d before the first change, %d errors; source in top k: %d/%d searches, %d/%d attempts\n",
 			summary.Searches, summary.SearchAttempts, summary.Attempts, summary.SearchesBeforeChange, summary.SearchErrors,

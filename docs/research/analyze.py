@@ -12,6 +12,10 @@ scenarios (D-049). Each summary is analyze's summary.json entry (macro,
 full_success, usage, scenarios, ...) plus "rows": its attempts as analyze
 flattens them (attempts.jsonl). Attempts whose agent never ran (scenario setup
 failed) belong to no model and are left out.
+
+The scenarios argument selects the corpus directory relative to benchmark/.
+Existing studies also pass a collection of scenario IDs to filter the default
+corpus, or None to use all of it.
 """
 
 import json
@@ -36,14 +40,16 @@ def binary():
     return out
 
 
-def run(arms, scenarios=None):
+def run(arms, scenarios="scenarios"):
     """analyze --by-model on arms {model: (runs, reference runs)}; returns
     {model: summary with rows} and the mean over models."""
     with tempfile.TemporaryDirectory() as tmp:
         results, out = Path(tmp) / "results", Path(tmp) / "out"
         results.mkdir()
         args = ["--by-model", "--base-model", "--results", results, "--out", out]
-        if scenarios is not None:
+        if isinstance(scenarios, (str, Path)):
+            args += ["--scenarios", scenarios]
+        elif scenarios is not None:
             subset = Path(tmp) / "subset.txt"
             subset.write_text("\n".join(scenarios) + "\n")
             args += ["--subset", subset]
@@ -68,15 +74,14 @@ def interval(difference):
     return difference["mean"], difference["ci_low"], difference["ci_high"]
 
 
-def compare(arms, scenarios=None):
+def compare(arms, scenarios="scenarios"):
     """arms: {model: (new runs, old runs)}. Returns {model: (point, lo, hi)},
-    the mean over models as (point, lo, hi), and {model: summary}; scenarios
-    limits the comparison to those scenario IDs."""
+    the mean over models as (point, lo, hi), and {model: summary}."""
     summaries, mean = run(arms, scenarios)
     per_model = {model: interval(s["macro_difference"]) for model, s in summaries.items()}
     return per_model, interval(mean["macro_difference"]), summaries
 
 
-def describe(groups, scenarios=None):
+def describe(groups, scenarios="scenarios"):
     """groups: {model: runs}. Returns {model: summary} without a reference."""
     return run({model: (runs, []) for model, runs in groups.items()}, scenarios)[0]
