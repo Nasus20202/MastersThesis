@@ -16,22 +16,24 @@ import (
 // per-scenario mean scores. Reference columns are the reference condition's
 // results on the same scenarios.
 type RunSummary struct {
-	Label                string      `json:"label"`
-	Attempts             int         `json:"attempts"`
-	Macro                float64     `json:"macro"`
-	FullSuccess          int         `json:"full_success"`
-	AgentNotRun          int         `json:"agent_not_run"`
-	SearchAttempts       int         `json:"search_attempts"`
-	Searches             int         `json:"searches"`
-	SearchesBeforeChange int         `json:"searches_before_change"`
-	SearchErrors         int         `json:"search_errors"`
-	SourceHits           int         `json:"source_hits"`
-	SourceAttempts       int         `json:"source_retrieved_attempts"`
-	MacroDifference      *Difference `json:"macro_difference,omitempty"`
+	Label                   string    `json:"label"`
+	Attempts                int       `json:"attempts"`
+	Macro                   float64   `json:"macro"`
+	MacroInterval           *Interval `json:"macro_interval,omitempty"`
+	FullSuccess             int       `json:"full_success"`
+	FullSuccessRateInterval *Interval `json:"full_success_rate_interval,omitempty"`
+	AgentNotRun             int       `json:"agent_not_run"`
+	SearchAttempts          int       `json:"search_attempts"`
+	Searches                int       `json:"searches"`
+	SearchesBeforeChange    int       `json:"searches_before_change"`
+	SearchErrors            int       `json:"search_errors"`
+	SourceHits              int       `json:"source_hits"`
+	SourceAttempts          int       `json:"source_retrieved_attempts"`
+	MacroDifference         *Interval `json:"macro_difference,omitempty"`
 	// Share of attempts per scenario ending at the turn limit, and completed
 	// without full success, minus the reference's.
-	TurnLimitDifference   *Difference     `json:"turn_limit_difference,omitempty"`
-	UnconfirmedDifference *Difference     `json:"unconfirmed_difference,omitempty"`
+	TurnLimitDifference   *Interval       `json:"turn_limit_difference,omitempty"`
+	UnconfirmedDifference *Interval       `json:"unconfirmed_difference,omitempty"`
 	Usage                 Usage           `json:"usage"`
 	ReferenceUsage        *Usage          `json:"reference_usage,omitempty"`
 	Criteria              []CriterionRate `json:"criteria"`
@@ -39,9 +41,8 @@ type RunSummary struct {
 	Scenarios             []ScenarioUsage `json:"scenarios"`
 }
 
-// Difference is the macro score minus the reference's on the scenarios both
-// cover, with a 95% paired bootstrap interval over scenarios.
-type Difference struct {
+// Interval reports the mean and its 95% percentile bootstrap interval over scenarios.
+type Interval struct {
 	Scenarios int     `json:"scenarios"`
 	Mean      float64 `json:"mean"`
 	Low       float64 `json:"ci_low"`
@@ -126,7 +127,18 @@ const (
 // attempts (another condition, usually the prompt agent).
 func Summarize(label string, attempts, reference []RunAttempt) RunSummary {
 	summary := RunSummary{Label: label, Attempts: len(attempts)}
-	summary.Macro, summary.FullSuccess, _ = outcome(attempts)
+	summary.Scenarios = scenarioUsage(attempts, reference)
+	var scores, rates []float64
+	for _, row := range summary.Scenarios {
+		scores = append(scores, row.MeanScore)
+		rates = append(rates, row.fullSuccessRate())
+		summary.FullSuccess += row.FullSuccess
+	}
+	if len(scores) > 0 {
+		summary.Macro = mean(scores)
+	}
+	summary.MacroInterval = scenarioInterval(scores)
+	summary.FullSuccessRateInterval = scenarioInterval(rates)
 	for _, attempt := range attempts {
 		if !attempt.AgentRan {
 			summary.AgentNotRun++
@@ -171,7 +183,6 @@ func Summarize(label string, attempts, reference []RunAttempt) RunSummary {
 		}
 		summary.Groups = append(summary.Groups, group)
 	}
-	summary.Scenarios = scenarioUsage(attempts, reference)
 	summary.Usage = usage(attempts)
 	matched := onScenarios(reference, scenarioSet(attempts))
 	if len(matched) > 0 {
@@ -186,6 +197,10 @@ func Summarize(label string, attempts, reference []RunAttempt) RunSummary {
 }
 
 func score(attempt RunAttempt) float64 { return attempt.Score }
+
+func (row ScenarioUsage) fullSuccessRate() float64 {
+	return float64(row.FullSuccess) / float64(row.Attempts)
+}
 
 func endsAt(termination string) func(RunAttempt) float64 {
 	return func(attempt RunAttempt) float64 { return indicator(attempt.Termination == termination) }
@@ -204,7 +219,7 @@ func indicator(condition bool) float64 {
 
 // pairedBy is the mean over shared scenarios of value's per-scenario mean
 // minus the reference's, with its bootstrap interval.
-func pairedBy(attempts, reference []RunAttempt, value func(RunAttempt) float64) *Difference {
+func pairedBy(attempts, reference []RunAttempt, value func(RunAttempt) float64) *Interval {
 	means, referenceMeans := scenarioValues(attempts, value), scenarioValues(reference, value)
 	var differences []float64
 	for scenario, score := range means {
@@ -212,21 +227,17 @@ func pairedBy(attempts, reference []RunAttempt, value func(RunAttempt) float64) 
 			differences = append(differences, score-referenceScore)
 		}
 	}
-	return pairedDifference(differences)
+	return scenarioInterval(differences)
 }
 
-func pairedDifference(differences []float64) *Difference {
-	if len(differences) == 0 {
+func scenarioInterval(values []float64) *Interval {
+	if len(values) == 0 {
 		return nil
 	}
 	// Map iteration order is random; the seeded resampling needs a fixed order.
-	slices.Sort(differences)
-	result := &Difference{Scenarios: len(differences)}
-	for _, difference := range differences {
-		result.Mean += difference
-	}
-	result.Mean /= float64(len(differences))
-	result.Low, result.High = evaluation.BootstrapInterval(differences)
+	slices.Sort(values)
+	result := &Interval{Scenarios: len(values), Mean: mean(values)}
+	result.Low, result.High = evaluation.BootstrapInterval(values)
 	return result
 }
 
@@ -241,7 +252,6 @@ func scenarioUsage(attempts, reference []RunAttempt) []ScenarioUsage {
 			order = append(order, attempt.Scenario)
 		}
 		usage.Attempts++
-		usage.MeanScore += attempt.Score
 		if attempt.FullSuccess {
 			usage.FullSuccess++
 		}
@@ -253,12 +263,12 @@ func scenarioUsage(attempts, reference []RunAttempt) []ScenarioUsage {
 			usage.SourceRetrieved++
 		}
 	}
-	referenceScores := scenarioMeans(reference)
+	scores, referenceScores := scenarioMeans(attempts), scenarioMeans(reference)
 	slices.Sort(order)
 	rows := make([]ScenarioUsage, 0, len(order))
 	for _, scenario := range order {
 		usage := byScenario[scenario]
-		usage.MeanScore /= float64(usage.Attempts)
+		usage.MeanScore = scores[scenario]
 		if score, ok := referenceScores[scenario]; ok {
 			usage.ReferenceScore = &score
 		}
@@ -392,16 +402,25 @@ func scenarioMeans(attempts []RunAttempt) map[string]float64 {
 }
 
 func scenarioValues(attempts []RunAttempt, value func(RunAttempt) float64) map[string]float64 {
-	sums := map[string]float64{}
-	counts := map[string]int{}
+	repeats := map[string][]float64{}
 	for _, attempt := range attempts {
-		sums[attempt.Scenario] += value(attempt)
-		counts[attempt.Scenario]++
+		repeats[attempt.Scenario] = append(repeats[attempt.Scenario], value(attempt))
 	}
-	for scenario, count := range counts {
-		sums[scenario] /= float64(count)
+	means := make(map[string]float64, len(repeats))
+	for scenario, values := range repeats {
+		// Fix the order of floating-point additions when attempts are shuffled.
+		slices.Sort(values)
+		means[scenario] = mean(values)
 	}
-	return sums
+	return means
+}
+
+func mean(values []float64) float64 {
+	var total float64
+	for _, value := range values {
+		total += value
+	}
+	return total / float64(len(values))
 }
 
 func scenarioSet(attempts []RunAttempt) map[string]bool {

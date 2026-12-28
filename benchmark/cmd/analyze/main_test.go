@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json"
 	"flag"
 	"os"
 	"path/filepath"
@@ -69,6 +70,16 @@ func TestRunByModelReportsTheMeanOverModelsAndWritesTheAnalysis(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, output.String(), "unknown model: 1 attempts, macro 1.000")
 	assert.Regexp(t, `mean over 1 models\s+1\.000\s+0\.000`, output.String())
+	assert.Contains(t, output.String(), "mean over models (95% CI over scenarios, n=1): macro 1.000 [1.000, 1.000], full success rate 1.000 [1.000, 1.000]")
+	data, err := os.ReadFile(filepath.Join(out, "model_mean.json"))
+	require.NoError(t, err)
+	var mean map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &mean))
+	assert.JSONEq(t, "1", string(mean["macro"]))
+	assert.Contains(t, mean, "macro_difference")
+	for _, field := range []string{"macro_interval", "full_success_rate_interval"} {
+		assert.JSONEq(t, `{"scenarios":1,"mean":1,"ci_low":1,"ci_high":1}`, string(mean[field]))
+	}
 	for _, file := range []string{"attempts.jsonl", "summary.json"} {
 		assert.FileExists(t, filepath.Join(out, file))
 	}
@@ -84,7 +95,32 @@ func TestRunWithoutReferenceWritesTheAnalysisOfOneCondition(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Regexp(t, `scenario\s+score\s+full\s+searched\s+searches\s+source found\s+reference`, output.String())
-	assert.FileExists(t, filepath.Join(out, "summary.json"))
+	assert.Contains(t, output.String(), "run/prompt (95% CI over scenarios, n=1): macro 0.000 [0.000, 0.000], full success rate 0.000 [0.000, 0.000]")
+	data, err := os.ReadFile(filepath.Join(out, "summary.json"))
+	require.NoError(t, err)
+	var summaries []map[string]json.RawMessage
+	require.NoError(t, json.Unmarshal(data, &summaries))
+	require.Len(t, summaries, 1)
+	assert.JSONEq(t, "0", string(summaries[0]["full_success"]))
+	assert.NotContains(t, summaries[0], "macro_difference")
+	for _, field := range []string{"macro_interval", "full_success_rate_interval"} {
+		assert.JSONEq(t, `{"scenarios":1,"mean":0,"ci_low":0,"ci_high":0}`, string(summaries[0][field]))
+	}
+}
+
+func TestPrintIntervalsDistinguishesScenarioRateFromAttemptCount(t *testing.T) {
+	var output bytes.Buffer
+	printRunSummary(&output, analysis.Summarize("rag", []analysis.RunAttempt{
+		{Scenario: "a", Score: 1, FullSuccess: true},
+		{Scenario: "a", Score: 0.5},
+		{Scenario: "b", Score: 0},
+	}, nil), "")
+	assert.Contains(t, output.String(), "full success 1/3")
+	assert.Contains(t, output.String(), "rag (95% CI over scenarios, n=2): macro 0.375 [0.000, 0.750], full success rate 0.250 [0.000, 0.500]")
+
+	output.Reset()
+	printModelMean(&output, nil, analysis.MeanOverModels(nil, nil))
+	assert.NotContains(t, output.String(), "CI over")
 }
 
 func TestRunRejectsWhatItCannotAnalyze(t *testing.T) {
@@ -112,6 +148,6 @@ func TestHelpListsTheOptions(t *testing.T) {
 func TestDifferenceColumnsShowADashWithoutAReference(t *testing.T) {
 	difference, interval := differenceColumns(nil)
 	assert.Equal(t, [2]string{"-", "-"}, [2]string{difference, interval})
-	difference, interval = differenceColumns(&analysis.Difference{Mean: 0.25, Low: -0.1, High: 0.5})
+	difference, interval = differenceColumns(&analysis.Interval{Mean: 0.25, Low: -0.1, High: 0.5})
 	assert.Equal(t, [2]string{"+0.250", "[-0.100, +0.500]"}, [2]string{difference, interval})
 }
