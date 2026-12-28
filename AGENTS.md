@@ -7,6 +7,7 @@ These rules apply everywhere. Before working in a directory, also follow its own
 - [benchmark/AGENTS.md](benchmark/AGENTS.md) — Go conventions of the benchmark runner.
 - [finetune/AGENTS.md](finetune/AGENTS.md) — Python conventions of fine-tuning and paid compute (Modal).
 - [docs/AGENTS.md](docs/AGENTS.md) — documentation, the decision log and studies.
+- [thesis/AGENTS.md](thesis/AGENTS.md) — thesis writing, references and PG formatting.
 
 ## Workflow
 

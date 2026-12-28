@@ -1,1 +1,0 @@
-= Podsumowanie <chap-podsumowanie>

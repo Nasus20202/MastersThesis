@@ -20,11 +20,13 @@ come out, failures included. Models are served locally with `llama.cpp`.
 make download-models   # fetch the pinned model and drafter
 make benchmark         # run the scenarios
 make browser           # browse run history
+make thesis            # compile thesis/thesis.pdf with Typst
 make check             # tests, lint, formatting and corpus validation
 ```
 
 ## Repository
 
+- [`thesis/`](thesis/README.md): thesis chapters, PDF build and submission checklist.
 - [`benchmark/`](benchmark/README.md): Go runner and terminal results browser.
 - [`benchmark/scenarios/`](benchmark/scenarios): development incident definitions, faults, expected repairs and grading.
 - [`benchmark/scenarios-held-out/`](benchmark/scenarios-held-out): held-out incident definitions used for the final evaluation.

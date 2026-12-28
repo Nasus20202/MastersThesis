@@ -1,30 +1,36 @@
-// Based on examples/pg-official at KanarekLife/pg-thesis-typst v1.0.1.
-// Keep lib.typ, src/ and LICENSE from the matching upstream release together.
-// renovate: datasource=github-releases depName=KanarekLife/pg-thesis-typst
-#import "pg-thesis-typst-1.0.1/lib.typ": *
+#import "layout/layout.typ": thesis, section, figure-list, appendices
 
-#show: thesis.with(
-  kind: "master",
-  title-pl: [Porównanie metod optymalizacji i dostosowania dużych modeli językowych pracujących w warunkach lokalnych],
-  title-en: [Comparison of Optimization and Adaptation Methods for Large Language Models in Local Environment],
-  authors: ("Krzysztof Nasuta",),
-  title-page: image("pdf/strona-tytulowa.pdf"),
-
-  abstract-pl: include "abstract-pl.typ",
-  abstract-en: include "abstract-en.typ",
-  abbreviations: (
-    ([LLM], [Large Language Model]),
-    ([LoRA], [Low-Rank Adaptation]),
-    ([QAT], [Quantization-Aware Training]),
-    ([RAG], [Retrieval-Augmented Generation]),
-  ),
-  bibliography: bibliography("bibliography.bib"),
+#set document(
+  title: [Porównanie metod optymalizacji i dostosowania dużych modeli językowych pracujących w warunkach lokalnych],
+  author: "Krzysztof Nasuta",
 )
+#show: thesis
 
-#include "chapters/01-wstep.typ"
-#include "chapters/02-podstawy-teoretyczne.typ"
-#include "chapters/03-przeglad-literatury.typ"
-#include "chapters/04-metodologia-i-srodowisko.typ"
-#include "chapters/05-porownanie-metod-adaptacji-modeli-jezykowych.typ"
-#include "chapters/06-wyniki-i-analiza.typ"
-#include "chapters/07-podsumowanie.typ"
+#page(margin: 0pt, numbering: none)[
+  #image("frontmatter/title-page.pdf", width: 100%, height: 100%, fit: "contain")
+]
+// The PG example starts the Polish abstract on page 3.
+#page(numbering: none)[]
+
+#section[Streszczenie]
+#include "frontmatter/abstract-pl.typ"
+#section[Abstract]
+#text(lang: "en")[#include "frontmatter/abstract-en.typ"]
+#section[Spis treści]
+#outline(title: none)
+#section(outlined: true)[Wykaz ważniejszych oznaczeń i skrótów]
+#include "frontmatter/abbreviations.typ"
+
+#include "chapters/01-introduction.typ"
+#include "chapters/02-theoretical-background.typ"
+#include "chapters/03-related-work.typ"
+#include "chapters/04-methodology-and-environment.typ"
+#include "chapters/05-adaptation-methods.typ"
+#include "chapters/06-results-and-analysis.typ"
+#include "chapters/07-conclusions.typ"
+
+#section(outlined: true)[Wykaz literatury]
+#bibliography("bibliography.bib", style: "layout/pg.csl", title: none)
+#figure-list(image)[Wykaz rysunków]
+#figure-list(table)[Wykaz tabel]
+#figure-list(raw)[Wykaz listingów]
