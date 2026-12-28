@@ -237,7 +237,7 @@ build: benchmark-guard
 	cd $(BENCHMARK_DIR) && $(GO) build -o bin/analyze ./cmd/analyze
 
 thesis:
-	$(TYPST) compile thesis/main.typ thesis/thesis.pdf
+	$(TYPST) compile $(if $(THESIS_FONT),--input "font=$(THESIS_FONT)") thesis/main.typ thesis/thesis.pdf
 
 browser:
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/browser --results $(BROWSER_RESULTS) --scenarios $(BROWSER_SCENARIOS)
