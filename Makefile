@@ -1,6 +1,7 @@
 GO ?= go
 NPM ?= npm
 UV ?= uv
+TYPST ?= typst
 BENCHMARK_DIR := benchmark
 FINETUNE_DIR := finetune
 INFERENCE_DIR := inference
@@ -97,7 +98,7 @@ BENCHMARK_EMBEDDING := $(if $(filter all rag harness,$(subst $(comma), ,$(AGENT)
 
 .DEFAULT_GOAL := help
 
-.PHONY: help test format format-check lint check download-models llama-start llama-stop llama-logs registry-start registry-stop kind-network docker-cleanup build browser benchmark benchmark-validate check-corpus benchmark-go-lint finetune-test finetune-lint finetune-format finetune-format-check inference-test inference-lint inference-format inference-format-check corpus-download embedding-start embedding-stop retrieval-index retrieval-queries retrieval-evaluate retrieval-search analyze-runs benchmark-list benchmark-merge benchmark-guard
+.PHONY: help test format format-check lint check download-models llama-start llama-stop llama-logs registry-start registry-stop kind-network docker-cleanup build thesis browser benchmark benchmark-validate check-corpus benchmark-go-lint finetune-test finetune-lint finetune-format finetune-format-check inference-test inference-lint inference-format inference-format-check corpus-download embedding-start embedding-stop retrieval-index retrieval-queries retrieval-evaluate retrieval-search analyze-runs benchmark-list benchmark-merge benchmark-guard
 
 help:
 	@printf '%s\n' 'Available commands:'
@@ -122,6 +123,7 @@ help:
 		'make registry-stop' 'Stop the pull-through image registry.' \
 		'make docker-cleanup' 'Remove benchmark Kind clusters, sandbox and setup containers.' \
 		'make build' 'Build the benchmark, browser, retrieval and analyze executables and the kubectl guard.' \
+		'make thesis' 'Compile the thesis PDF with Typst.' \
 		'make browser' 'Browse benchmark run history in a terminal UI.' \
 		'make benchmark' 'Run the default benchmark scenario.' \
 		'make benchmark-list' 'Print the scenario files selected by SCENARIO and TAG.' \
@@ -233,6 +235,9 @@ build: benchmark-guard
 	cd $(BENCHMARK_DIR) && $(GO) build -o bin/browser ./cmd/browser
 	cd $(BENCHMARK_DIR) && $(GO) build -o bin/retrieval ./cmd/retrieval
 	cd $(BENCHMARK_DIR) && $(GO) build -o bin/analyze ./cmd/analyze
+
+thesis:
+	$(TYPST) compile thesis/main.typ thesis/thesis.pdf
 
 browser:
 	cd $(BENCHMARK_DIR) && $(GO) run ./cmd/browser --results $(BROWSER_RESULTS) --scenarios $(BROWSER_SCENARIOS)
