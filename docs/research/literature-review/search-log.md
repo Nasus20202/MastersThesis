@@ -1,183 +1,123 @@
-# Literature search log
+# Search log
 
-All searches below took place on **28 December 2026**. The [review](README.md#results) contains 55 candidates, not every result in this log.
+## Review searches
 
-| Search                                                          | What the links show                                          | Added to the 55 |
-| --------------------------------------------------------------- | ------------------------------------------------------------ | --------------: |
-| [Web queries Q1–Q27](#web-queries)                              | Records retained from each query                             |              34 |
-| [Starting papers and citations](#starting-papers-and-citations) | Six seeds and 17 records citing KubeLLM                      |              10 |
-| [Follow-up web searches](#follow-up-web-searches)               | Evaluation methods, agent training and Kubernetes benchmarks |               6 |
-| [Direct lookups](#direct-lookups)                               | Sources for the methods and models used in the experiments   |               5 |
-| [OpenAlex and Crossref](#openalex-and-crossref)                 | First five results per index for six identical queries       |               0 |
+On 28 December 2026, two searches covered operational incidents (A) and adaptation methods (B). A supplementary title search (T) checked for Kubernetes papers missed by relevance ranking. The [request log](search-results/requests.csv) records exact expressions, URLs, UTC times, reported totals and response status. The [screening register](search-results/screening.csv) lists the documents in each result set, including duplicates. For example, `CA07` is the seventh Crossref result for A.
 
-## Web queries
+| Source                                                    |   A |   B |   T | Search field                                                       |
+| --------------------------------------------------------- | --: | --: | --: | ------------------------------------------------------------------ |
+| OpenAlex (O)                                              |  20 |  20 |  11 | Search across titles, abstracts and indexed text; T in titles only |
+| Crossref (C)                                              |  10 |  10 |     | Bibliographic keywords                                             |
+| arXiv (X)                                                 |  10 |  10 |     | Abstract                                                           |
+| [PG library catalogue](https://katalogbpg.pg.edu.pl/) (P) |   2 |   2 |     | Public catalogue, all resources, relevance order                   |
+| Recorded positions                                        |  42 |  42 |  11 |                                                                    |
 
-Q1–Q25 used ChatGPT web search; Q26–Q27 used Devin web search. These are the search interfaces, not claims about their underlying indexes. `site:` restricted a web search to a domain; it was not a database search. The original notes kept selected papers, not every hit or rank. Each paper is credited to one route only. A dash means no **additional** candidate, not necessarily zero hits.
+The counts refer to the records retrieved, not all hits. OpenAlex returned 2,689 and 179,643 matches for A and B; Crossref reported 410,385 and 128,707. The review uses their first ranked pages, not random samples. Search T returned all 11 hits within a limit of 40. Both catalogue searches and arXiv A also fit on one page. The date range was 1 January 2022 through 28 December 2026 (arXiv submission date; publication date for the two indexes; year checked after retrieval for PG).
 
-| ID                  | Exact query                                                                                                                       | Retained documents (short titles)                                                                                                                                               |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <a id="q1"></a>Q1   | `Kubernetes agent benchmark troubleshooting KubeLLMBench Kubernetes remediation local models K8s arxiv benchmark repair 2026`     | [SWEOps-Bench](https://arxiv.org/abs/2611.06099v1), [Kubernetes misconfigurations](https://arxiv.org/abs/2609.27030v1)                                                          |
-| <a id="q2"></a>Q2   | `KubeLLMBench KubeLLM Kubernetes benchmark LLM agent papers citing KubeLLM Kubernetes troubleshooting KubeEval`                   | [MetaKube](https://arxiv.org/abs/2603.23580v1)                                                                                                                                  |
-| <a id="q3"></a>Q3   | `site:arxiv.org small language models tool calling on device function calling benchmark small agents local LLM`                   | [Small Models, Big Tasks](https://arxiv.org/abs/2504.19277v1), [TinyAgent](https://arxiv.org/abs/2409.00608v3), [TinyLLM](https://arxiv.org/abs/2511.22138v1)                   |
-| <a id="q4"></a>Q4   | `site:arxiv.org comparing prompting RAG fine tuning small language models knowledge QA trade offs`                                | [How many data points?](https://arxiv.org/abs/2103.08493v2), [Agriculture case study](https://arxiv.org/abs/2401.08406v3)                                                       |
-| <a id="q5"></a>Q5   | `site:arxiv.org prompting few shot chain of thought language models ReAct tools`                                                  | [ReAct](https://arxiv.org/abs/2210.03629v3), [Chain-of-thought prompting](https://arxiv.org/abs/2201.11903v6)                                                                   |
-| <a id="q6"></a>Q6   | `site:arxiv.org agent skills benchmark skill files procedural knowledge agents skillsbench agent skills software tasks`           | [SkillsBench](https://arxiv.org/abs/2602.12670v4), [SWE-Skills-Bench](https://arxiv.org/abs/2603.15401v2)                                                                       |
-| <a id="q7"></a>Q7   | `site:arxiv.org agent harness evaluation scaffolding agent computer interfaces SWE-agent tool design`                             | [SWE-agent](https://arxiv.org/abs/2405.15793v3), [Beyond the Model](https://arxiv.org/abs/2609.32459v1), [Harness design and post-training](https://arxiv.org/abs/2606.25447v2) |
-| <a id="q8"></a>Q8   | `site:arxiv.org retrieval augmented generation knowledge intensive NLP Lewis RAG fine tuning knowledge injection`                 | [Retrieval-augmented generation](https://arxiv.org/abs/2005.11401v4), [Fine-Tuning or Retrieval?](https://arxiv.org/abs/2312.05934v3)                                           |
-| <a id="q9"></a>Q9   | `site:arxiv.org LoRA QLoRA finetuning low rank quantized instruction tuning`                                                      | [QLoRA](https://arxiv.org/abs/2305.14314v1)                                                                                                                                     |
-| <a id="q10"></a>Q10 | `site:arxiv.org AI agent benchmarks reliability repeated trials cost effectiveness evaluation tau-bench agents cost`              | [τ-bench](https://arxiv.org/abs/2406.12045v1), [Agent reliability](https://arxiv.org/abs/2602.16666v3)                                                                          |
-| <a id="q11"></a>Q11 | `site:arxiv.org transformer architecture inference quantization aware training multi token prediction efficient language models`  | [Transformer quantization](https://arxiv.org/abs/2109.12948v1), [Multi-token prediction](https://arxiv.org/abs/2404.19737v1)                                                    |
-| <a id="q12"></a>Q12 | `site:arxiv.org Kubernetes agents benchmark evaluation k8s troubleshooting AIOpsLab ITBench agent repair`                         | —                                                                                                                                                                               |
-| <a id="q13"></a>Q13 | `"AIOpsLab" "ITBench" arxiv benchmark cloud operations agents remediation`                                                        | [STRATUS](https://arxiv.org/abs/2506.02009v2)                                                                                                                                   |
-| <a id="q14"></a>Q14 | `site:arxiv.org "Language Models are Few-Shot Learners" Brown in-context learning`                                                | [Few-shot learners](https://arxiv.org/abs/2005.14165v4)                                                                                                                         |
-| <a id="q15"></a>Q15 | `site:arxiv.org quantization aware training large language models BitDistiller low bit training`                                  | [LLM-QAT](https://arxiv.org/abs/2305.17888v1)                                                                                                                                   |
-| <a id="q16"></a>Q16 | `"KubeLLMBench" troubleshooting distributed systems doi KubeLLM benchmark Kubernetes`                                             | —                                                                                                                                                                               |
-| <a id="q17"></a>Q17 | `site:arxiv.org RAG retrieval agents Kubernetes troubleshooting LLM repair fine-tuning benchmark skill harness prompting`         | [Repairing tool calls](https://arxiv.org/abs/2510.17874v1)                                                                                                                      |
-| <a id="q18"></a>Q18 | `site:arxiv.org "AI Agents That Matter" cost agent evaluation`                                                                    | [AI Agents That Matter](https://arxiv.org/abs/2407.01502v1)                                                                                                                     |
-| <a id="q19"></a>Q19 | `site:arxiv.org "KubeBench" "Kubernetes" benchmark agents troubleshooting Kubernetes tasks`                                       | —                                                                                                                                                                               |
-| <a id="q20"></a>Q20 | `"LLM-Based Multi-Agent Framework for Troubleshooting Distributed Systems" Mario DOI Palden Lama 2025`                            | —                                                                                                                                                                               |
-| <a id="q21"></a>Q21 | `"LLM-Based Multi-Agent Framework for Troubleshooting Distributed Systems" site:arxiv.org "KubeLLM" Kubernetes remediation agent` | —                                                                                                                                                                               |
-| <a id="q22"></a>Q22 | `site:proceedings.mlr.press ITBench AI agents automation IT tasks Jha`                                                            | [ITBench](https://proceedings.mlr.press/v267/jha25a.html)                                                                                                                       |
-| <a id="q23"></a>Q23 | `"Reciprocal Rank Fusion" Cormack Clarke Buettcher SIGIR 2009 doi hybrid retrieval`                                               | [Reciprocal rank fusion](https://doi.org/10.1145/1571941.1572114)                                                                                                               |
-| <a id="q24"></a>Q24 | `site:arxiv.org small language model agents benchmark local tool calling BFCL function calling benchmark`                         | [Small agents and tool effects](https://arxiv.org/abs/2610.35981v1)                                                                                                             |
-| <a id="q25"></a>Q25 | `site:arxiv.org multi-token prediction speculative decoding draft verification fast inference Leviathan`                          | [Speculative decoding](https://arxiv.org/abs/2211.17192v2)                                                                                                                      |
-| <a id="q26"></a>Q26 | `Kubernetes benchmark fault mitigation agents cluster recovery benchmark KubeBench AIOpsLab repair kubectl`                       | [AIOpsLab](https://proceedings.mlsys.org/paper_files/paper/2025/hash/d1f9e4a9f109b6e8b75ed362736f22ec-Abstract-Conference.html)                                                 |
-| <a id="q27"></a>Q27 | `site:arxiv.org Kubernetes troubleshooting benchmark agents Kubernetes repair live clusters Kube benchmark remediation`           | [R2Act](https://arxiv.org/abs/2607.04623v1), [SREGym](https://arxiv.org/abs/2605.07161v2)                                                                                       |
+### A. Incident diagnosis and repair
 
-The last two web searches also returned the following results, listed here in their original order to distinguish search hits from additions:
+```text
+("large language model" OR "large language models" OR "LLM" OR "SLM" OR "small language model")
+AND ("LLM agents" OR "autonomous agents" OR "AI agents" OR "agentic AI" OR "tool use" OR "tool calling")
+AND ("Kubernetes" OR "K8s" OR "container orchestration" OR "cloud-native" OR "AIOps" OR "site reliability engineering")
+AND ("troubleshooting" OR "incident diagnosis" OR "fault localization" OR "root cause analysis" OR "remediation" OR "incident resolution" OR "automated repair")
+```
 
-- **Q26:** [AIOpsLab repository](https://github.com/microsoft/AIOpsLab), [Microsoft Research article](https://www.microsoft.com/en-us/research/blog/aiopslab-building-ai-agents-for-autonomous-clouds/), [AIOpsLab paper](https://proceedings.mlsys.org/paper_files/paper/2025/file/d1f9e4a9f109b6e8b75ed362736f22ec-Paper-Conference.pdf), [SRE-Bench](https://pulsesre.github.io/sre-bench/), [KubeLLM repository](https://github.com/cloudsyslab/KubeLLM).
-- **Q27:** [SREGym](https://arxiv.org/html/2605.07161v2), [SRE-Marathon](https://arxiv.org/html/2609.33023v1), [SWEOps-Bench](https://arxiv.org/html/2611.06099) (already Q1), [R2Act](https://arxiv.org/html/2607.04623).
+Crossref and PG: `Kubernetes LLM agents incident diagnosis remediation`.
 
-## Starting papers and citations
+### B. Adaptation methods
 
-**Seed.** [KubeLLM](https://doi.org/10.1109/cloud-summit64795.2025.00024), [AgentBench](https://arxiv.org/abs/2308.03688v3), [LoRA](https://arxiv.org/abs/2106.09685v2), [Self-correction without feedback](https://arxiv.org/abs/2310.01798v2), [Evaluation uncertainty](https://arxiv.org/abs/2410.03492v2), [Attention Is All You Need](https://arxiv.org/abs/1706.03762v7). The [author’s publication list](https://www.cs.utsa.edu/~plama/pub.htm) identifies the [KubeLLM paper](https://www.cs.utsa.edu/~plama/papers/KubeLLM_CameraReady.pdf). Its reference 10 is the original RAG paper, already counted under Q8.
+```text
+("language model" OR "LLM" OR "SLM")
+AND ("agent" OR "tool use" OR "function calling")
+AND ("prompt engineering" OR "agent skills" OR "retrieval augmented generation" OR "RAG" OR "fine-tuning" OR "LoRA" OR "agent harness")
+AND ("evaluation" OR "comparison" OR "benchmark")
+```
 
-**C1.** An OpenAlex [title search](https://api.openalex.org/works?filter=title.search:LLM-Based%20Multi-Agent%20Framework%20For%20Troubleshooting%20Distributed%20Systems) identified KubeLLM as `W4413157003`. The [forward search](https://api.openalex.org/works?filter=cites:W4413157003) used `filter=cites:W4413157003`. Four of 17 records were retained for Kubernetes operations or executable runbooks. The Reflexion thesis was set aside because it may overlap with the journal article. The guardrails entry uses the specific Zenodo version rather than the concept DOI.
+Crossref and PG: `language model agents adaptation prompting skills retrieval fine-tuning evaluation`.
 
-| OpenAlex record                                                                                                                                                                                   | Shortlist key  |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------- |
-| [Self-Healing Infrastructure: Autonomous LLM Agents for Real-Time Remediation of Configuration Drift and Security Misconfigurations in IaC Deployments](https://openalex.org/W7142481767)         | —              |
-| [Adaptive Semantic Gates for Reliable Multi-Agent LLMs](https://openalex.org/W7141156656)                                                                                                         | —              |
-| [RunbookFX: Type- and Effect-Safe LLM Synthesis for Executable Incident Diagnosis and Mitigation](https://openalex.org/W7203626983)                                                               | `xiao2026`     |
-| [Adaptive Management of Microservices in Dynamic Computing Environments: A Taxonomy and Future Directions](https://openalex.org/W7158032886)                                                      | —              |
-| [Agentic AI Software Deployment: Enhancing Software Deployment with Agentic AI for Autonomous and Scalable Operations](https://openalex.org/W7198633506)                                          | —              |
-| [A Survey on LLM-Based Multi-Agent Systems for Autonomous Reliability Engineering, AIOps, and Self-Healing in Cloud-Native Environments](https://openalex.org/W7252682053)                        | —              |
-| [A Survey of Multi-agent Systems based on Large Langueage Models](https://openalex.org/W4415273064)                                                                                               | —              |
-| [Small Language Models Fine-Tuning to Enable Intent-Driven Management of Kubernetes Resources](https://openalex.org/W7212112301)                                                                  | `brodimas2026` |
-| [ReAct Ops: A Plan-and-Execute ReAct Agent Framework for Autonomous Distributed Cluster Diagnosis](https://openalex.org/W7212127174)                                                              | —              |
-| [Simplifying distributed application troubleshooting through observability and contextualization of LLMs](https://openalex.org/W7213473675)                                                       | —              |
-| [Autonomous Multi-Agent CloudOps for Real-Time Health, Storage and Cost Optimization](https://openalex.org/W7215061051)                                                                           | —              |
-| [AI Agents in IT Infrastructure Operations: A Systematic Literature Review and the OPERA-K Reference Framework for Governed Autonomy — Supplementary Materials](https://openalex.org/W7215064224) | —              |
-| [Evaluating Self-Reflective LLM Agents for Autonomous Kubernetes Troubleshooting](https://openalex.org/W7222353773)                                                                               | `suerkan2026`  |
-| [AI Agents for Kubernetes Incident Remediation: Evaluating the Reflexion Framework](https://openalex.org/W7238576214)                                                                             | —              |
-| [Trustworthiness of Coding Agents: A Software Development Lifecycle-Oriented Survey](https://openalex.org/W7248879075)                                                                            | —              |
-| [Agentic Foundation Models and Multi-Agent Architectures for Cybersecurity and Defense](https://openalex.org/W7250258455)                                                                         | —              |
-| [Do Kubernetes-Native Guardrails Contain Small LLM Operators? Measuring Harm and Resolution Cost of RBAC and Admission Policies for kubectl Agents](https://openalex.org/W7251509231)             | `barros2026`   |
+OpenAlex received the Boolean strings above. arXiv used the same terms with `abs:` on each phrase and a submission-date filter. No record in the first pages of B met the direct incident criteria. The supporting comparisons come from A and the preliminary collection.
 
-The source checks used [arXiv](https://arxiv.org/), [Crossref](https://api.crossref.org/works), [IEEE Xplore](https://ieeexplore.ieee.org/), [MLSys](https://proceedings.mlsys.org/), [PMLR](https://proceedings.mlr.press/v267/jha25a.html) and [Zenodo](https://zenodo.org/records/25140310). These record lookups are not additional discovery queries.
+### T. Title check
 
-## Follow-up web searches
+```text
+Kubernetes AND (troubleshooting OR remediation OR repair)
+AND (LLM OR agent OR "language model" OR "language models" OR agents OR LLMs)
+```
 
-These Devin web searches checked gaps in the first pass. The results include alternate versions and project pages. The last column identifies the six papers added to the bibliography.
+This additional search followed inspection of A and B. It recovered two records already seen, including OperAID, and nine other records. ARBITER reports a live action but not a complete repair rate. Search T misses papers that use a benchmark name in place of “Kubernetes”.
 
-| ID                | Exact query                                                                                                                     | Results in returned order                                                                                                                                                                                                                                 | Added                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
-| <a id="f1"></a>F1 | `paired bootstrap confidence intervals NLP benchmark systems resampling test items Koehn Dror model evaluation`                 | [Koehn](https://aclanthology.org/W04-3250.pdf), [Dror et al.](https://aclanthology.org/P18-1128.pdf), [Zhang and Vogel](https://aclanthology.org/2004.tmi-1.9.pdf)                                                                                        | Zhang and Vogel; Dror et al. |
-| <a id="f2"></a>F2 | `agent training successful trajectories tool use imitation learning small language models AgentInstruct AgentTuning FireAct`    | [AgentTuning](https://aclanthology.org/2024.findings-acl.181.pdf), [FireAct](https://arxiv.org/abs/2310.05915), [AgentTuning project](https://thudm.github.io/AgentTuning/), [AgentTuning preprint](https://arxiv.org/html/2310.12823v2)                  | AgentTuning; FireAct         |
-| <a id="f3"></a>F3 | `Kubernetes operations benchmark agents partial credit state verification kubectl K8s grading tasks Kubernetes benchmark arxiv` | [Agentic Kubernetes measurement](https://arxiv.org/html/2605.23058v1), [KARMA](https://aclanthology.org/2026.emnlp-demos.55.pdf), [Production Engineering Benchmark](https://arxiv.org/abs/2612.37838), [CloudOpsBench](https://arxiv.org/abs/2612.35297) | Measurement substrate; KARMA |
-| <a id="f4"></a>F4 | `Qwen3.5 4B 9B model official technical report Qwen team arxiv Qwen3.5 dense`                                                   | [Qwen repository](https://github.com/QwenLM/Qwen3.5?tab=readme-ov-file), model cards for [4B](https://huggingface.co/Qwen/Qwen3.5-4B) and [9B](https://huggingface.co/Qwen/Qwen3.5-9B)                                                                    | —                            |
+### Coverage gaps
 
-## Direct lookups
+Neither query produced a usable page at IEEE Xplore (HTTP 418), ACM Digital Library (403) or Springer Nature Link (503). Blank counts in the request log mean unavailable, not zero. Publications from those venues found through other indexes retain their actual discovery route. For an institutional update, rerun A and B through the library, export the first page in BibTeX or RIS and reconcile it with the register before changing the synthesis.
 
-These five records were identified from the [project sources](../../sources.md) and the retrieval method rather than attributed to keyword queries. Links point to the versions used for screening.
+## Preliminary discovery
 
-| ID                | Starting point                             | Record                                                                                     |
-| ----------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------ |
-| <a id="d1"></a>D1 | Lexical ranking in the documentation index | [Robertson and Zaragoza on BM25](https://doi.org/10.1561/1500000019)                       |
-| <a id="d2"></a>D2 | Dense retrieval model                      | [EmbeddingGemma](https://arxiv.org/abs/2509.20354v3)                                       |
-| <a id="d3"></a>D3 | Teacher choice for small models            | [Small Models Struggle to Learn from Strong Reasoners](https://arxiv.org/abs/2502.12143v3) |
-| <a id="d4"></a>D4 | Gemma E2B and E4B                          | [Gemma 4 Technical Report](https://arxiv.org/abs/2607.02770v2)                             |
-| <a id="d5"></a>D5 | Qwen3.5 linear attention                   | [Gated Delta Networks](https://arxiv.org/abs/2412.06464v3)                                 |
+The searches below explain the origin of the [preliminary collection](candidates.md). Only its 55 bibliography records entered the review as a supplementary set. The pilot and comparison rows are historical evidence, not additional screened records.
+
+On 28 December 2026, the search identified [55 candidates](candidates.md#candidate-publications): six starting papers, 34 from web searches, four citing KubeLLM, six from follow-up searches and five from direct lookups. Each paper counts once, even when several searches returned it.
+
+The index searches checked whether the same papers appeared among the highest-ranked results. The pilot used identical keywords and the first five results per index (originally S1–S6, now P1–P6 in the CSV files). The expanded search used the first 20 results per index. Both runs used the default ranking without year or language filters.
+
+### Earlier comparison queries
+
+OpenAlex searched titles, abstracts and available full text with Boolean expressions. Crossref ranked bibliographic matches to the corresponding keywords. The CSV files include the exact request URLs and retrieval times in UTC.
+
+| ID  | Topic                       | OpenAlex                                                                                                                                   | Crossref                                                                            |
+| --- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------- |
+| S1  | Kubernetes troubleshooting  | `Kubernetes AND ("LLM agent" OR "language model") AND (troubleshooting OR remediation) AND (benchmark OR evaluation)`                      | `Kubernetes troubleshooting remediation benchmarks for LLM agents`                  |
+| S2  | Adaptation methods          | `("LLM agents" OR "language agents") AND (prompting OR skills OR harness) AND (retrieval OR "fine-tuning") AND (comparison OR evaluation)` | `LLM agents comparing prompting skills retrieval fine-tuning harnesses`             |
+| S3  | Small models and tool calls | `"small language models" AND ("tool calling" OR "function calling") AND (local OR deployment OR edge)`                                     | `small language models tool calling on-device deployment`                           |
+| S4  | Agent training              | `("language agents" OR "LLM agents") AND trajectories AND ("fine-tuning" OR distillation OR "imitation learning")`                         | `language agent fine-tuning interaction trajectories distillation`                  |
+| S5  | Reliability and cost        | `("LLM agents" OR "AI agents") AND (reliability OR "partial success") AND (repeated OR uncertainty OR bootstrap OR cost)`                  | `LLM agent reliability repeated evaluation partial success uncertainty cost`        |
+| S6  | Inference efficiency        | `"language models" AND (quantization OR "quantization-aware training") AND ("speculative decoding" OR "multi-token prediction")`           | `language model inference quantization speculative decoding multi-token prediction` |
+
+### Earlier comparison results
+
+| Query      | OpenAlex | Crossref | Distinct IDs | Existing candidates                          |
+| ---------- | -------: | -------: | -----------: | -------------------------------------------- |
+| S1         |       20 |       20 |           37 | `dejesus2025`, `ouyang2026`, `suerkan2026`   |
+| S2         |       20 |       20 |           39 | `chen2023`                                   |
+| S3         |       20 |       20 |           38 | `erdogan2024`, `haque2025`, `kavathekar2025` |
+| S4         |       20 |       20 |           40 | `chen2023`                                   |
+| S5         |       20 |       20 |           40 | `kapoor2024`, `rabanser2026`                 |
+| S6         |       20 |       20 |           38 | `leviathan2022`                              |
+| All topics |      120 |      120 |          225 | 10 distinct candidates                       |
+
+Ten of the 55 candidates appeared in the expanded results. FireAct (`chen2023`) appeared under both adaptation and training. The totals count it once.
+
+The 240 results contained 225 distinct identifiers after counting each DOI once and using the OpenAlex ID where no DOI was available. A preprint and its published version can have different identifiers. To match candidates, we compared DOIs, arXiv IDs without version suffixes and titles ignoring case, spacing and punctuation.
+
+The expanded search returned [OperAID](https://doi.org/10.1109/netsoft70012.2026.11603505) in both indexes. Its [abstract](https://openalex.org/W7169132615) describes fault injection and execution-based verification on a live Kubernetes deployment. It compares tool access rather than the six adaptation conditions and remains outside the 55 candidates.
+
+### Result files
+
+| File                                        | Contents                                                             |
+| ------------------------------------------- | -------------------------------------------------------------------- |
+| [OpenAlex](search-results/openalex.csv)     | 120 expanded results, 30 pilot results and 17 records citing KubeLLM |
+| [Crossref](search-results/crossref.csv)     | 120 expanded results and 30 pilot results                            |
+| [Web search](search-results/web-search.csv) | Starting papers, original queries, follow-ups and direct lookups     |
+
+Ranks are local to a query and index. Filter by `query_id` to see the returned documents in order. An empty `citation_key` means no link to the candidate bibliography. Unscreened records are not exclusions. The pilot returned 59 identifiers in 60 positions and is excluded from the expanded counts.
+
+### Web searches
+
+The [web search file](search-results/web-search.csv) pairs each query with the documents it returned. Q1–Q25 used ChatGPT web search. The original notes list only retained papers, so ranks are blank. “No additional candidate” does not mean zero hits. Q26–Q27 and F1–F4 used Devin web search; the recorded order includes alternate versions and project pages.
+
+### Direct lookups
+
+The [project sources](../../sources.md) and retrieval implementation led to D1–D5: BM25, EmbeddingGemma, teacher choice, Gemma 4 and Gated DeltaNet. These are source lookups, not keyword searches.
 
 For D1, the [authors' PDF](https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf) gives volume 3, issue 4, pages 333–389. The [Crossref record](https://api.crossref.org/works/10.1561/1500000019) gives volume 4, issues 1–2, pages 1–174 for the same DOI. The bibliography follows the PDF.
 
-## OpenAlex and Crossref
+## Citation tracing
 
-Between 15:40 and 15:41 UTC, six queries were submitted to both indexes. Each link below repeats the original request. OpenAlex used `search` and `per_page=5`; Crossref used `query.bibliographic` and `rows=5`. Both used the default ranking, first page and no year or language filters. Identical words do not imply identical matching rules.
+The starting papers were [KubeLLM](https://doi.org/10.1109/cloud-summit64795.2025.00024), [AgentBench](https://arxiv.org/abs/2308.03688v3), [LoRA](https://arxiv.org/abs/2106.09685v2), [Self-correction without feedback](https://arxiv.org/abs/2310.01798v2), [Evaluation uncertainty](https://arxiv.org/abs/2410.03492v2), [Attention Is All You Need](https://arxiv.org/abs/1706.03762v7). The [author’s publication list](https://www.cs.utsa.edu/~plama/pub.htm) identifies the [KubeLLM paper](https://www.cs.utsa.edu/~plama/papers/KubeLLM_CameraReady.pdf). Its reference 10 is the original RAG paper, already counted under Q8.
 
-The tables preserve all **60 returned positions**, including unrelated results, in rank order. They contain **59 distinct identifiers** (58 DOIs and one OpenAlex-only record), not 59 verified studies. One DOI occurs in both columns of S6. The two MedAgentBench reviews in S1 have the same title but different DOIs. Live rankings can change.
+**C1.** An OpenAlex [title search](https://api.openalex.org/works?filter=title.search:LLM-Based%20Multi-Agent%20Framework%20For%20Troubleshooting%20Distributed%20Systems) identified KubeLLM as `W4413157003`. The [forward search](https://api.openalex.org/works?filter=cites:W4413157003) used `filter=cites:W4413157003`. Four of 17 records were retained for Kubernetes operations or executable runbooks. The Reflexion thesis was set aside because it may overlap with the journal article. The guardrails entry uses the specific Zenodo version rather than the concept DOI.
 
-Crossref S1 rank 1 is already `suerkan2026` (C1). OpenAlex S1 rank 1 is the related thesis from C1. Crossref S1 rank 2, [OperAID](https://doi.org/10.1109/netsoft70012.2026.11603505), warrants a closer look: its [abstract](https://openalex.org/W7169132615) describes live Kubernetes fault injection and execution-based verification. Its tool-access comparison differs from comparing six adaptation conditions.
+The four retained records were `xiao2026`, `brodimas2026`, `suerkan2026` and `barros2026`. Their positions in the original response appear under C1 in the OpenAlex file.
 
-### S1. Kubernetes agents
+### Record checks
 
-`Kubernetes LLM agents troubleshooting incident remediation benchmark evaluation`
-
-| Rank | [OpenAlex](https://api.openalex.org/works?search=Kubernetes+LLM+agents+troubleshooting+incident+remediation+benchmark+evaluation&per_page=5&select=id%2Cdoi%2Ctitle%2Cpublication_year) | [Crossref](https://api.crossref.org/works?query.bibliographic=Kubernetes+LLM+agents+troubleshooting+incident+remediation+benchmark+evaluation&rows=5&select=DOI%2Ctitle%2Cpublished) |
-| ---: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-|    1 | [AI Agents for Kubernetes Incident Remediation: Evaluating the Reflexion Framework](https://openalex.org/W7238576214)                                                                   | [Evaluating Self-Reflective LLM Agents for Autonomous Kubernetes Troubleshooting](https://doi.org/10.1109/access.2026.3743626)                                                       |
-|    2 | [Intelligent Multi-Agent Troubleshooting for AWS-Hosted Kubernetes Clusters Using LLM-Assisted Root Cause Analysis](https://doi.org/10.1145/3845965.3845966)                            | [OperAID: Benchmarking LLM Agents for Autonomous Kubernetes Fault Remediation](https://doi.org/10.1109/netsoft70012.2026.11603505)                                                   |
-|    3 | [LLM Agents for AIOps in Kubernetes: An Industrial Experience Report with Red Hat OpenShift](https://doi.org/10.1145/3803437.3805240)                                                   | [Evidence-Verified LLM Agents for Safe Backend Incident Remediation](https://doi.org/10.1109/icipai70034.2026.11605740)                                                              |
-|    4 | [KubeIntellect: A Modular LLM-Orchestrated Agent Framework for End-to-End Kubernetes Management](https://doi.org/10.1007/s10723-026-09837-6)                                            | [Review of: "MedAgentBench: A Realistic Virtual EHR Environment to Benchmark Medical LLM Agents"](https://doi.org/10.32388/6k4anl)                                                   |
-|    5 | [Continuous Benchmark Generation for Evaluating Enterprise-scale LLM Agents](https://doi.org/10.1145/3786181.3788708)                                                                   | [Review of: "MedAgentBench: A Realistic Virtual EHR Environment to Benchmark Medical LLM Agents"](https://doi.org/10.32388/2z0nib)                                                   |
-
-### S2. Adaptation methods
-
-`LLM agents prompting skills retrieval fine-tuning harness comparative evaluation`
-
-| Rank | [OpenAlex](https://api.openalex.org/works?search=LLM+agents+prompting+skills+retrieval+fine-tuning+harness+comparative+evaluation&per_page=5&select=id%2Cdoi%2Ctitle%2Cpublication_year) | [Crossref](https://api.crossref.org/works?query.bibliographic=LLM+agents+prompting+skills+retrieval+fine-tuning+harness+comparative+evaluation&rows=5&select=DOI%2Ctitle%2Cpublished)                  |
-| ---: | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-|    1 | [Prompt Engineering or Fine-Tuning: An Empirical Assessment of LLMs for Code](https://doi.org/10.1109/msr66628.2025.00082)                                                               | [Comparative Analysis of Complex Question Answering Using Advanced LLM-Based Techniques: Prompting, Retrieval-Augmented Generation, Agentic AI, and Fine-Tuning](https://doi.org/10.2139/ssrn.7533619) |
-|    2 | [A Survey on Evaluation of LLM-based Agents](https://doi.org/10.18653/v1/2026.findings-acl.1330)                                                                                         | [From Prompting to Fine-Tuning: A Comprehensive Evaluation of LLM Strategies for Automatic Essay Assessment](https://doi.org/10.2139/ssrn.5699710)                                                     |
-|    3 | [LLM Fine-Tuning: Concepts, Opportunities, and Challenges](https://doi.org/10.3390/bdcc9040087)                                                                                          | [SIMPLE: A Comparative Study of Prompting and Fine-Tuning for LLM-Based Text Simplification](https://doi.org/10.18653/2026.emnlp-main.2306)                                                            |
-|    4 | [MFTCoder: Boosting Code LLMs with Multitask Fine-Tuning](https://doi.org/10.1145/3637528.3671609)                                                                                       | [Harness Engineering for LLM Agents: A Survey of Harness Component Taxonomy, Evaluation, and Model–Harness Coevolution](https://doi.org/10.20944/preprints202606.2203.v1)                              |
-|    5 | [FT-Dojo: Towards Autonomous LLM Fine-Tuning with Language Agents](https://doi.org/10.48550/arxiv.2603.01712)                                                                            | [An Algebraic Accounting DSL as a Harness for LLM Agents: An Evaluation with Exchange Algebra](https://doi.org/10.2139/ssrn.7703980)                                                                   |
-
-### S3. Small local models
-
-`small language models local deployment agent tool calling reasoning`
-
-| Rank | [OpenAlex](https://api.openalex.org/works?search=small+language+models+local+deployment+agent+tool+calling+reasoning&per_page=5&select=id%2Cdoi%2Ctitle%2Cpublication_year) | [Crossref](https://api.crossref.org/works?query.bibliographic=small+language+models+local+deployment+agent+tool+calling+reasoning&rows=5&select=DOI%2Ctitle%2Cpublished)   |
-| ---: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|    1 | [The Landscape of Emerging AI Agent Architectures for Reasoning, Planning, and Tool Calling: A Survey](https://doi.org/10.48550/arxiv.2404.11584)                           | [Towards Reliable Reasoning with Multi-Agent Cognitive Collaboration in Small Language Models](https://doi.org/10.5220/0014338400004052)                                   |
-|    2 | [Small Language Models are the Future of Agentic AI](https://doi.org/10.48550/arxiv.2506.02153)                                                                             | [FOR CPU-ONLY SMALL LANGUAGE MODELS, CALLING A MATH TOOL OFTEN COSTS MORE THAN IT SAVES](https://doi.org/10.37550/tdmu.ejs/2026.04.763)                                    |
-|    3 | [Toward large reasoning models: A survey of reinforced reasoning with large language models](https://doi.org/10.1016/j.patter.2025.101370)                                  | [VisTRA: Visual Tool-use Reasoning Analyzer for Small Object Visual Question Answering](https://doi.org/10.18653/v1/2025.realm-1.26)                                       |
-|    4 | [Small Language Models for Agentic Systems: A Survey of Architectures, Capabilities, and Deployment Trade offs](https://doi.org/10.48550/arxiv.2510.03847)                  | [Enhancing Math Reasoning in Small Language Models via Reinforcement Learning with Dynamic Agent Evaluation Feedback](https://doi.org/10.31219/osf.io/vcdmy_v1)            |
-|    5 | [Agentic Large Language Models, a Survey](https://doi.org/10.1613/jair.1.18675)                                                                                             | [Fighting Fraud Smarter: Small Language Models with Tool-Augmented Reasoning for Scalable and Explainable Financial Fraud Detection](https://doi.org/10.2139/ssrn.6220420) |
-
-### S4. Agent training
-
-`language agent fine-tuning successful trajectories knowledge distillation`
-
-| Rank | [OpenAlex](https://api.openalex.org/works?search=language+agent+fine-tuning+successful+trajectories+knowledge+distillation&per_page=5&select=id%2Cdoi%2Ctitle%2Cpublication_year) | [Crossref](https://api.crossref.org/works?query.bibliographic=language+agent+fine-tuning+successful+trajectories+knowledge+distillation&rows=5&select=DOI%2Ctitle%2Cpublished)             |
-| ---: | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-|    1 | [FireAct: Toward Language Agent Fine-tuning](https://doi.org/10.48550/arxiv.2310.05915)                                                                                           | [Knowledge Distillation Framework of Pre-Trained Language Models Combined with Parameter Efficient Fine-Tuning](https://doi.org/10.1109/cac63892.2024.10864933)                            |
-|    2 | [A Survey on Knowledge Distillation of Large Language Models](https://doi.org/10.48550/arxiv.2402.13116)                                                                          | [Efficient Fine-Tuning of Large Language Models via Adaptive Masking and Knowledge Distillation](https://doi.org/10.1109/icicr69256.2026.00112)                                            |
-|    3 | [Step-Level On-Policy Distillation: Interpolating Between On-Policy Distillation and Supervised Fine-Tuning](https://doi.org/10.48550/arxiv.2608.16333)                           | [Comparative Evaluation of Large Language Model Augmentation Strategies: RAG, Knowledge Graph, Multi-Step Agent, Fine-Tuning, and Hybrid Approaches](https://doi.org/10.2139/ssrn.6691280) |
-|    4 | [A Survey on Symbolic Knowledge Distillation of Large Language Models](https://doi.org/10.1109/tai.2024.3428519)                                                                  | [Agent-trace Fine-Tuning of Small Language Models under Constrained Compute](https://doi.org/10.2139/ssrn.7201500)                                                                         |
-|    5 | [Sub-goal Distillation: A Method to Improve Small Language Agents](https://doi.org/10.48550/arxiv.2405.02749)                                                                     | [Knowledge Distillation-Based Federated Fine-Tuning Under Resource Constraints](https://doi.org/10.1109/cac63892.2024.10865080)                                                            |
-
-### S5. Evaluation methodology
-
-`LLM agent reliability repeated evaluation partial success bootstrap cost`
-
-| Rank | [OpenAlex](https://api.openalex.org/works?search=LLM+agent+reliability+repeated+evaluation+partial+success+bootstrap+cost&per_page=5&select=id%2Cdoi%2Ctitle%2Cpublication_year) | [Crossref](https://api.crossref.org/works?query.bibliographic=LLM+agent+reliability+repeated+evaluation+partial+success+bootstrap+cost&rows=5&select=DOI%2Ctitle%2Cpublished)                     |
-| ---: | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|    1 | [Memory for Autonomous LLM Agents:Mechanisms, Evaluation, and Emerging Frontiers](https://doi.org/10.48550/arxiv.2603.07670)                                                     | [Reliability of Repeated LLM-Generated Exercise Prescriptions: A Multidimensional Evaluation of Semantic, Structural, and Safety-Content Consistency](https://doi.org/10.3390/healthcare14234070) |
-|    2 | [Beyond pass@1: A Reliability Science Framework for Long-Horizon LLM Agents](https://doi.org/10.48550/arxiv.2603.29231)                                                          | [Trajectory Instability in LLM-Based Agents: Success Does Not Imply Behavioral Reliability](https://doi.org/10.36227/techrxiv.176964092.28975702/v1)                                              |
-|    3 | [ParEvalLayer: When Partial LLM-Agent Evaluations Support a Decision](https://doi.org/10.1109/aimlsystems71457.2026.11827068)                                                    | [Beyond Binary Success: Propagation Profiles for LLM Agent Security Traces](https://doi.org/10.2139/ssrn.7035858)                                                                                 |
-|    4 | [Shortening agent skills leaves LLM agent cost unchanged](https://doi.org/10.48550/arxiv.2607.03048)                                                                             | [IMMBA: Integrated Mixed Models with Bootstrap Analysis - A Statistical Framework for Robust LLM Evaluation](https://doi.org/10.5220/0013819400003985)                                            |
-|    5 | [Cost-Accuracy Frontiers for LLM Agents Are Estimated, Not Observed](https://doi.org/10.5281/zenodo.23669068)                                                                    | [Agentic Flakiness: Reframing LLM Agent Reliability Through the Lens of Flaky-Test Research](https://doi.org/10.21275/sr26911014649)                                                              |
-
-### S6. Inference efficiency
-
-`language model quantization speculative decoding multi-token prediction efficiency`
-
-| Rank | [OpenAlex](https://api.openalex.org/works?search=language+model+quantization+speculative+decoding+multi-token+prediction+efficiency&per_page=5&select=id%2Cdoi%2Ctitle%2Cpublication_year) | [Crossref](https://api.crossref.org/works?query.bibliographic=language+model+quantization+speculative+decoding+multi-token+prediction+efficiency&rows=5&select=DOI%2Ctitle%2Cpublished) |
-| ---: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-|    1 | [QSpec: Speculative Decoding with Complementary Quantization Schemes](https://doi.org/10.18653/v1/2025.emnlp-main.240)                                                                     | [Multi-Tenant Edge-Cloud Hybrid LLM Serving using Speculative Decoding and Quantization](https://doi.org/10.21203/rs.3.rs-10319218/v1)                                                  |
-|    2 | [Accelerating Codec-based Speech Synthesis with Multi-Token Prediction and Speculative Decoding](https://doi.org/10.1109/icassp49660.2025.10887855)                                        | [Accelerating Codec-based Speech Synthesis with Multi-Token Prediction and Speculative Decoding](https://doi.org/10.1109/icassp49660.2025.10887855)                                     |
-|    3 | [Speculative Decoding with Big Little Decoder](https://doi.org/10.52202/075280-1705)                                                                                                       | [Direct Multi-Token Decoding](https://doi.org/10.52202/087202-0419)                                                                                                                     |
-|    4 | [DiffuSpec: Unlocking Diffusion Language Models for Speculative Decoding](https://doi.org/10.18653/v1/2026.findings-acl.1048)                                                              | [Edge–Cloud Collaborative Speech Emotion Captioning via Token-Level Speculative Decoding in Audio-Language Models](https://doi.org/10.21437/interspeech.2026-901)                       |
-|    5 | [REST: Retrieval-Based Speculative Decoding](https://doi.org/10.18653/v1/2024.naacl-long.88)                                                                                               | [Compatibility evaluation and hierarchical framework design for speculative decoding and model quantization in large language models](https://doi.org/10.1016/j.neucom.2026.136135)     |
+Most summaries use the linked abstracts or versioned preprints. Additional sources were the authors' copies of KubeLLM and [rank fusion](https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf), [AIOpsLab §3.2](https://proceedings.mlsys.org/paper_files/paper/2025/file/d1f9e4a9f109b6e8b75ed362736f22ec-Paper-Conference.pdf), the [RunbookFX abstract](https://api.crossref.org/works/10.1145/3828675) and OpenAlex abstracts for [Reflexion](https://openalex.org/W7222353773) and [Kubernetes command generation](https://openalex.org/W7212112301). The [Zenodo record](https://zenodo.org/records/25140310) identifies the screened version of the guardrails study.
