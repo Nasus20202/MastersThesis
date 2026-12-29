@@ -38,6 +38,12 @@ load_settings ../benchmark/config.env
 load_settings ../benchmark/retrieval.env
 LLAMA_PARALLEL=$slots LLAMA_MODELS_MAX=$models_max
 
+ssl_args=()
+if [[ -n "${LLAMA_SSL_KEY_FILE:-}" || -n "${LLAMA_SSL_CERT_FILE:-}" ]]; then
+  : "${LLAMA_SSL_KEY_FILE:?}" "${LLAMA_SSL_CERT_FILE:?}"
+  ssl_args=(--ssl-key-file "$LLAMA_SSL_KEY_FILE" --ssl-cert-file "$LLAMA_SSL_CERT_FILE")
+fi
+
 # A local run sets the drafted tokens per step from the profile when it starts
 # its one model; the router loads several, so each gets its own preset line.
 set_draft_tokens() {
@@ -66,6 +72,7 @@ start_embedding() {
     --n-gpu-layers "$LLAMA_GPU_LAYERS" \
     --host 0.0.0.0 --port 8081 \
     --api-key "$LLAMA_API_KEY" \
+    "${ssl_args[@]}" \
     --no-webui
 }
 
@@ -79,6 +86,7 @@ start_chat() {
     --spec-type "$LLAMA_SPEC_TYPE" \
     --host 0.0.0.0 --port 8080 \
     --api-key "$LLAMA_API_KEY" \
+    "${ssl_args[@]}" \
     --kv-unified-per-slot "$LLAMA_KV_UNIFIED_PER_SLOT" \
     --parallel "$LLAMA_PARALLEL" \
     --flash-attn "$LLAMA_FLASH_ATTN" \

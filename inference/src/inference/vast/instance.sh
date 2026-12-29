@@ -29,4 +29,17 @@ tar -xzf "/tmp/$uv_archive" -C /usr/local/bin --strip-components 1
 
 cd /repository/inference
 uv run --locked python -m inference.models --profiles "$PROFILES" --embedding --models-dir /models
+
+if [[ "${LLAMA_TLS:-0}" == "1" ]]; then
+  tls_ip="${PUBLIC_IPADDR:-$(curl -fsSL --retry 5 https://api.ipify.org)}"
+  log "generating ephemeral TLS certificate for IP $tls_ip"
+  openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes \
+    -keyout /tmp/llama-tls.key -out /tmp/llama-tls.crt -days 2 \
+    -subj "/CN=llama-server" -addext "subjectAltName=IP:$tls_ip"
+  chmod 600 /tmp/llama-tls.key
+  cat /tmp/llama-tls.crt
+  export LLAMA_SSL_KEY_FILE=/tmp/llama-tls.key
+  export LLAMA_SSL_CERT_FILE=/tmp/llama-tls.crt
+fi
+
 exec bash ./serve.sh all

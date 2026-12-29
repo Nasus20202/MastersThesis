@@ -94,3 +94,58 @@ def test_log_lines_name_the_provider(capsys):
     llama.log("vast", "renting")
 
     assert capsys.readouterr().out.startswith("[vast ")
+
+
+def test_https_server_is_trusted_only_with_its_ca_file(tmp_path):
+    import ssl
+    import subprocess
+
+    key = tmp_path / "key.pem"
+    cert = tmp_path / "cert.pem"
+    subprocess.run(
+        [
+            "openssl",
+            "req",
+            "-x509",
+            "-newkey",
+            "ec",
+            "-pkeyopt",
+            "ec_paramgen_curve:prime256v1",
+            "-nodes",
+            "-keyout",
+            str(key),
+            "-out",
+            str(cert),
+            "-days",
+            "1",
+            "-subj",
+            "/CN=127.0.0.1",
+            "-addext",
+            "subjectAltName=IP:127.0.0.1",
+        ],
+        check=True,
+        capture_output=True,
+    )
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = json.dumps({"build_info": "b10964-tls"}).encode()
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    ctx.load_cert_chain(certfile=str(cert), keyfile=str(key))
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    httpd.socket = ctx.wrap_socket(httpd.socket, server_side=True)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        url = f"https://127.0.0.1:{httpd.server_port}"
+        assert not llama.healthy(url, "key")  # untrusted without ca_file
+        assert llama.healthy(url, "key", ca_file=cert)
+        assert llama.build(url, "key", ca_file=cert) == "b10964-tls"
+    finally:
+        httpd.shutdown()
