@@ -14,9 +14,7 @@ The runner coordinates the benchmark lifecycle, invokes model execution, exposes
 
 ## Model execution
 
-The model is served locally through `llama.cpp` in Docker.
-
-The Vulkan backend is the initial execution target. The current reproducible implementation uses `ghcr.io/ggml-org/llama.cpp:server-vulkan-b10964` at digest `sha256:43e0e25ca654d839ebda39fd6c2f200b36e9efb3e597ba90d0aaeff1be95ca53`.
+The model is served through `llama-server` (`llama.cpp`) in Docker, using the Vulkan backend for local runs and the CUDA backend on rented GPUs; the pinned image digests live in `inference/docker-compose.{vulkan,cuda,cpu}.yaml`.
 
 The local execution host has an AMD Ryzen 5 3600 CPU (6 cores, 12 threads), 32 GiB RAM and an AMD Radeon RX 5700 GPU with 8 GiB VRAM.
 
