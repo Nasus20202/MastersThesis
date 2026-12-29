@@ -4,6 +4,7 @@ the checks that a server answers, both behind the LLAMA_API_KEY Bearer key."""
 import json
 import os
 import re
+import ssl
 import subprocess
 import time
 import urllib.error
@@ -30,26 +31,34 @@ def image(variant: str) -> str:
     return match.group(1)
 
 
-def _get(url: str, api_key: str, timeout: float):
+def _ssl_context(ca_file: str | Path | None) -> ssl.SSLContext | None:
+    if not ca_file:
+        return None
+    return ssl.create_default_context(cafile=str(ca_file))
+
+
+def _get(url: str, api_key: str, timeout: float, ca_file: str | Path | None = None):
     request = urllib.request.Request(url, headers={"Authorization": f"Bearer {api_key}"})
-    return urllib.request.urlopen(request, timeout=timeout)
+    return urllib.request.urlopen(request, timeout=timeout, context=_ssl_context(ca_file))
 
 
-def healthy(base_url: str, api_key: str) -> bool:
+def healthy(base_url: str, api_key: str, ca_file: str | Path | None = None) -> bool:
     try:
-        with _get(f"{base_url}/health", api_key, timeout=30) as response:
+        with _get(f"{base_url}/health", api_key, timeout=30, ca_file=ca_file) as response:
             return response.status == 200
     except OSError:
         return False
 
 
-def build(base_url: str, api_key: str) -> str:
+def build(base_url: str, api_key: str, ca_file: str | Path | None = None) -> str:
     """The llama.cpp build the server reports, recorded with a run."""
-    with _get(f"{base_url}/props", api_key, timeout=60) as response:
+    with _get(f"{base_url}/props", api_key, timeout=60, ca_file=ca_file) as response:
         return json.load(response).get("build_info", "")
 
 
-def load_models(base_url: str, api_key: str, profiles: str) -> None:
+def load_models(
+    base_url: str, api_key: str, profiles: str, ca_file: str | Path | None = None
+) -> None:
     """Loads each profile's model once, so a model that does not fit on the GPU
     fails the start instead of the benchmark's first request. The router loads
     a model on its first request and answers 500 if the load fails."""
@@ -60,7 +69,7 @@ def load_models(base_url: str, api_key: str, profiles: str) -> None:
             raise ValueError(f"no LLAMA_MODEL_NAME in {env}")
         url = f"{base_url}/props?model={urllib.parse.quote(name.group(1))}"
         try:
-            _get(url, api_key, timeout=900).close()
+            _get(url, api_key, timeout=900, ca_file=ca_file).close()
         except urllib.error.HTTPError as error:
             raise RuntimeError(f"{name.group(1)} did not load: {error.read().decode()}") from error
 

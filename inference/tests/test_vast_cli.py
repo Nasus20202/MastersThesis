@@ -118,6 +118,42 @@ def test_use_publishes_a_serving_instance_started_earlier(
     assert "EMBEDDING_BASE_URL=http://1.2.3.4:41001" in actions["output"].read_text()
 
 
+def test_use_with_tls_fetches_missing_cert_and_passes_ca_file(
+    monkeypatch, tmp_path, actions, keys, published
+):
+    https_server = server.Server(42, "https://1.2.3.4:41000", "https://1.2.3.4:41001")
+    cert = tmp_path / "server.crt"
+    fetched = []
+    loaded = []
+    monkeypatch.setattr(server, "wait_for_ports", lambda iid, tls=False: https_server)
+    monkeypatch.setattr(
+        server,
+        "fetch_peer_certificate",
+        lambda url, dest: fetched.append((url, str(dest))) or str(dest),
+    )
+    monkeypatch.setattr(llama, "healthy", lambda url, key, ca_file=None: ca_file == str(cert))
+    monkeypatch.setattr(
+        llama, "load_models", lambda url, key, profs, ca_file=None: loaded.append((url, ca_file))
+    )
+
+    run(
+        monkeypatch,
+        "use",
+        "42",
+        "--tls",
+        "--tls-cert",
+        str(cert),
+        "--profiles",
+        "qwen35-9b",
+        "--server-json",
+        str(tmp_path / "server.json"),
+    )
+
+    assert fetched == [("https://1.2.3.4:41000", str(cert))]
+    assert loaded == [("https://1.2.3.4:41000", str(cert))]
+    assert f"LLAMA_TLS_CERT={cert}" in actions["output"].read_text()
+
+
 def test_use_refuses_an_instance_that_does_not_serve(monkeypatch, keys):
     monkeypatch.setattr(server, "wait_for_ports", lambda _: SERVER)
     monkeypatch.setattr(llama, "healthy", lambda url, _: url == SERVER.llama_base_url)

@@ -21,6 +21,8 @@ import os
 import signal
 import subprocess
 import sys
+from dataclasses import replace
+from pathlib import Path
 
 from inference import github, llama
 from inference.vast import api, server
@@ -70,6 +72,8 @@ def up(args: argparse.Namespace) -> None:
         commit=commit.strip(),
         label=args.label,
         uv_version=llama.uv_version(),
+        tls=args.tls,
+        tls_cert=args.tls_cert if args.tls else "",
     )
     llama_api_key = os.environ["LLAMA_API_KEY"]
     hf_token = os.environ.get("HF_TOKEN", "")
@@ -98,15 +102,30 @@ def up(args: argparse.Namespace) -> None:
 
 def use(args: argparse.Namespace) -> None:
     llama_api_key = os.environ["LLAMA_API_KEY"]
-    started = server.wait_for_ports(args.id)
-    if not (
-        llama.healthy(started.llama_base_url, llama_api_key)
+    started = (
+        server.wait_for_ports(args.id, tls=True) if args.tls else server.wait_for_ports(args.id)
+    )
+    if args.tls:
+        cert_path = Path(args.tls_cert)
+        if not cert_path.exists():
+            server.fetch_peer_certificate(started.llama_base_url, cert_path)
+        started = replace(started, tls_cert=str(cert_path))
+    ca = started.tls_cert
+    healthy = (
+        llama.healthy(started.llama_base_url, llama_api_key, ca_file=ca)
+        and llama.healthy(started.embedding_base_url, llama_api_key, ca_file=ca)
+        if ca
+        else llama.healthy(started.llama_base_url, llama_api_key)
         and llama.healthy(started.embedding_base_url, llama_api_key)
-    ):
+    )
+    if not healthy:
         sys.exit(f"instance {args.id} does not serve")
     if args.profiles:
         server.log(f"verifying profiles on instance {args.id}: {args.profiles}")
-        llama.load_models(started.llama_base_url, llama_api_key, args.profiles)
+        if ca:
+            llama.load_models(started.llama_base_url, llama_api_key, args.profiles, ca_file=ca)
+        else:
+            llama.load_models(started.llama_base_url, llama_api_key, args.profiles)
     publish(started, server.provenance(started, None, llama_api_key), args.server_json)
 
 
@@ -140,6 +159,13 @@ def parse_args() -> argparse.Namespace:
     up.add_argument("--commit", help="pushed commit the instance fetches its files from (HEAD)")
     up.add_argument("--label", default="benchmark", help="Vast label, for down-label")
     up.add_argument("--server-json", default="vast-server.json", help="provenance file")
+    up.add_argument(
+        "--tls",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="serve llama-server over self-signed HTTPS (--ssl-cert-file)",
+    )
+    up.add_argument("--tls-cert", default="vast-server.crt", help="path for fetched TLS PEM cert")
 
     use = commands.add_parser("use", help="the URLs of an instance started earlier")
     use.add_argument("id", type=int)
@@ -147,6 +173,13 @@ def parse_args() -> argparse.Namespace:
         "--profiles", default="", help="model profiles the instance must serve, comma-separated"
     )
     use.add_argument("--server-json", default="vast-server.json", help="provenance file")
+    use.add_argument(
+        "--tls",
+        action=argparse.BooleanOptionalAction,
+        default=False,
+        help="connect over HTTPS using --tls-cert (fetching it if absent)",
+    )
+    use.add_argument("--tls-cert", default="vast-server.crt", help="path for TLS PEM cert")
 
     commands.add_parser("status", help="the instance as Vast reports it").add_argument(
         "id", type=int

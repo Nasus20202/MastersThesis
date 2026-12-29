@@ -231,3 +231,51 @@ def test_stopping_destroys_even_when_the_cost_is_unknown(monkeypatch):
 
     assert server.stop(42) == "destroyed instance 42"
     assert destroyed == [42]
+
+
+SAMPLE_PEM = "-----BEGIN CERTIFICATE-----\nMIIBtest\n-----END CERTIFICATE-----\n"
+
+
+def test_extract_certificate_returns_last_pem_block():
+    assert server.extract_certificate("no cert here") is None
+    logs = f"boot\n{SAMPLE_PEM}more logs\n"
+    assert server.extract_certificate(logs) == SAMPLE_PEM
+
+
+def test_tls_start_sets_env_extracts_cert_and_uses_https(monkeypatch, tmp_path, no_sleep):
+    created = {}
+    cert_path = tmp_path / "server-vast.crt"
+    tls_settings = server.Settings(
+        "qwen35-9b", 8, 1, "abc123", "benchmark-run-1", "0.13.12", tls=True, tls_cert=str(cert_path)
+    )
+    monkeypatch.setattr(api, "create_instance", lambda *a, **kw: created.update(kw) or 42)
+    monkeypatch.setattr(api, "show_instance", lambda _: instance("running", ports=BOTH_PORTS))
+    monkeypatch.setattr(api, "instance_logs", lambda *_: f"[instance] cert:\n{SAMPLE_PEM}")
+    seen_ca = []
+    monkeypatch.setattr(
+        llama, "healthy", lambda url, key, ca_file=None: seen_ca.append((url, ca_file)) or True
+    )
+    monkeypatch.setattr(
+        llama, "load_models", lambda url, key, profs, ca_file=None: seen_ca.append((url, ca_file))
+    )
+
+    started = server.start(OFFER, tls_settings, llama_api_key="key", hf_token="")
+
+    assert created["env"]["LLAMA_TLS"] == "1"
+    assert started.llama_base_url == "https://1.2.3.4:41000"
+    assert started.embedding_base_url == "https://1.2.3.4:41001"
+    assert started.tls_cert == str(cert_path)
+    assert cert_path.read_text() == SAMPLE_PEM
+    assert started.outputs()["LLAMA_TLS_CERT"] == str(cert_path)
+    assert all(ca == str(cert_path) for _, ca in seen_ca)
+
+
+def test_fetch_peer_certificate_saves_pem(monkeypatch, tmp_path):
+    monkeypatch.setattr(server.ssl, "get_server_certificate", lambda addr: SAMPLE_PEM)
+    out = tmp_path / "peer.crt"
+
+    assert server.fetch_peer_certificate("https://1.2.3.4:41000", out) == str(out)
+    assert out.read_text() == SAMPLE_PEM
+
+    with pytest.raises(ValueError, match="cannot extract host and port"):
+        server.fetch_peer_certificate("https://1.2.3.4", out)
