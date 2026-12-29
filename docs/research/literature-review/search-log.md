@@ -49,7 +49,7 @@ This additional search followed inspection of A and B. It recovered two records 
 
 ### Coverage gaps
 
-Neither query produced a usable page at IEEE Xplore (HTTP 418), ACM Digital Library (403) or Springer Nature Link (503). Blank counts in the request log mean unavailable, not zero. Publications from those venues found through other indexes retain their actual discovery route. For an institutional update, rerun A and B through the library, export the first page in BibTeX or RIS and reconcile it with the register before changing the synthesis.
+Neither query produced a usable page at IEEE Xplore (HTTP 418), ACM Digital Library (403) or Springer Nature Link (503). Blank counts in the request log mean unavailable, not zero. Publications from those venues found through other indexes retain their actual discovery route. In addition, although the [review eligibility criteria](README.md#method) admitted both English and Polish reports, all search strings in A, B and T (including those run in the PG library catalogue) used English keywords only; Polish-only works without English titles, abstracts or subject headings may therefore have been missed. For an institutional update, rerun A and B through the library (adding Polish synonyms where appropriate), export the first page in BibTeX or RIS and reconcile it with the register before changing the synthesis.
 
 ## Preliminary discovery
 
