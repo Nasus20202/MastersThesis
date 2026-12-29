@@ -43,6 +43,7 @@ func OpenSearch(ctx context.Context, values benchmarkconfig.RetrievalConfig) (*r
 		Chunking:          string(settings.Chunking),
 		TopK:              settings.TopK,
 		MaxBytes:          settings.MaxBytes,
+		Empty:             values.Empty,
 		IndexSHA256:       digest,
 		CorpusRevision:    index.Metadata().CorpusRevision,
 		EmbeddingArtifact: embedding.Artifact,

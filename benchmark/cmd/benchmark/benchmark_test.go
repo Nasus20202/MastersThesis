@@ -16,11 +16,14 @@ func TestValidateResumeMetadataComparesRetrieval(t *testing.T) {
 	agents := []commandagent.Name{commandagent.RAG}
 
 	same := recorded
-	assert.NoError(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, &same, nil))
+	assert.NoError(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, &same, nil, nil))
 	rebuilt := recorded
 	rebuilt.IndexSHA256 = "b"
-	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, &rebuilt, nil), "resume retrieval")
-	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, nil), "resume retrieval")
+	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, &rebuilt, nil, nil), "resume retrieval")
+	emptyControl := recorded
+	emptyControl.Empty = true
+	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, &emptyControl, nil, nil), "resume retrieval")
+	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, nil, nil), "resume retrieval")
 }
 
 func TestValidateResumeMetadataComparesSampling(t *testing.T) {
@@ -29,8 +32,21 @@ func TestValidateResumeMetadataComparesSampling(t *testing.T) {
 	agents := []commandagent.Name{commandagent.Prompt}
 
 	same := recorded
-	assert.NoError(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, &same))
+	assert.NoError(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, &same, nil))
 	changed := recorded
 	changed.TopK = 40
-	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, &changed), "resume sampling")
+	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, &changed, nil), "resume sampling")
+}
+
+func TestValidateResumeMetadataComparesLoop(t *testing.T) {
+	recorded := results.LoopProvenance{MaxTurns: 100, MaxToolCalls: 200, ToolTimeoutSeconds: 60, TimeoutSeconds: 1800, MaxOutputBytes: 8192, FileTools: true}
+	metadata := results.RunMetadata{RunType: results.RunTypeBenchmark, Agents: []string{"prompt"}, RepeatCount: 1, Scenarios: []string{"s"}, Loop: &recorded}
+	agents := []commandagent.Name{commandagent.Prompt}
+
+	same := recorded
+	assert.NoError(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, nil, &same))
+	changed := recorded
+	changed.MaxTurns = 50
+	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, nil, &changed), "resume loop")
+	assert.ErrorContains(t, validateResumeMetadata(metadata, agents, 1, []string{"s"}, nil, nil, nil), "resume loop")
 }

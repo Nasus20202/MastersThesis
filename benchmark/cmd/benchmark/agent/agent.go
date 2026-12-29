@@ -22,6 +22,7 @@ import (
 	skillagent "github.com/Nasus20202/MastersThesis/benchmark/internal/agent/skill"
 	"github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/inference"
 	sandboxintegration "github.com/Nasus20202/MastersThesis/benchmark/internal/integrations/sandbox"
+	"github.com/Nasus20202/MastersThesis/benchmark/internal/results"
 )
 
 type Name string
@@ -137,6 +138,27 @@ func NewFactory(name Name, benchmarkConfig benchmarkconfig.Config, search *ragag
 	}
 	return func(shell sandboxintegration.Executor) (rootagent.Agent, error) {
 		return newAgent(inferenceClient, shell)
+	}, nil
+}
+
+// LoopProvenance resolves the effective loop limits for run metadata and resume validation.
+func LoopProvenance(values benchmarkconfig.LoopConfig) (results.LoopProvenance, error) {
+	cfg, err := configuredLoopConfig(values)
+	if err != nil {
+		return results.LoopProvenance{}, err
+	}
+	maxTokens := 0
+	if cfg.MaxTokens != nil {
+		maxTokens = *cfg.MaxTokens
+	}
+	return results.LoopProvenance{
+		MaxTurns:           cfg.MaxTurns,
+		MaxToolCalls:       cfg.MaxToolCalls,
+		ToolTimeoutSeconds: cfg.ToolTimeoutSeconds,
+		TimeoutSeconds:     cfg.TimeoutSeconds,
+		MaxTokens:          maxTokens,
+		MaxOutputBytes:     cfg.MaxOutputBytes,
+		FileTools:          cfg.FileTools,
 	}, nil
 }
 

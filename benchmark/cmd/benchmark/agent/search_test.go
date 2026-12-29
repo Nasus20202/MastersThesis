@@ -77,6 +77,13 @@ func TestOpenSearchRecordsTheIndexAndEmbeddingProvenance(t *testing.T) {
 	}, retrieval.Sections, embedder, retrieval.IndexMetadata{CorpusRevision: "rev-1", MaxChunkBytes: 1536})
 	require.NoError(t, err)
 	require.NoError(t, open())
+
+	settings.Empty = true
+	emptySearch, emptyProvenance, err := OpenSearch(t.Context(), settings)
+	require.NoError(t, err)
+	defer emptySearch.Index.Close()
+	assert.True(t, emptySearch.Empty)
+	assert.True(t, emptyProvenance.Empty)
 }
 
 func TestOpenSearchFailsBeforeAnyAttemptWhenEmbeddingIsDown(t *testing.T) {
