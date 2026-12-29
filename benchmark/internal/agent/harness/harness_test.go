@@ -120,6 +120,27 @@ func TestAllMechanismsAddTheTwoToolsAndNoPromptText(t *testing.T) {
 	assert.True(t, strings.HasPrefix(client.messages[0].Content, defaultSystemPrompt+"\n\nAvailable skills:\n"), "the mechanisms add no prompt text")
 }
 
+func TestDisableSkillsOmitsSkillToolsAndPromptRouting(t *testing.T) {
+	client := &testClient{}
+	customPrompt := "Troubleshoot the cluster with search_docs."
+	agent, err := New(client, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1, FileTools: true}, customPrompt, nil, testSearch(t), Mechanisms{
+		CheckBeforeFinishing: true,
+		DisableSkills:        true,
+	})
+	require.NoError(t, err)
+
+	_, err = agent.Run(context.Background(), "Restore the application.")
+	require.NoError(t, err)
+
+	var names []string
+	for _, tool := range client.tools {
+		names = append(names, tool.Name)
+	}
+	assert.Equal(t, []string{"bash", "read_file", "write_file", "edit_file", "search_docs"}, names)
+	require.Len(t, client.messages, 2)
+	assert.Equal(t, customPrompt, client.messages[0].Content)
+}
+
 func TestNewRequiresSearch(t *testing.T) {
 	_, err := New(&testClient{}, testShell{}, common.Config{MaxTurns: 1, MaxToolCalls: 1}, "", nil, nil, Mechanisms{})
 	assert.ErrorContains(t, err, "search index is required")

@@ -34,6 +34,7 @@ type Mechanisms struct {
 	RolloutWait          bool // D
 	Inspect              bool // E
 	LoopNotice           bool // F
+	DisableSkills        bool // post-hoc skill-free ablation
 
 	Check       CheckLimits // of A
 	LoopRepeats int         // of F: equal results in a row before the notice
@@ -76,9 +77,13 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 	if search == nil || search.Index == nil {
 		return nil, errors.New("harness search index is required")
 	}
-	prompt, err := skill.RoutingPrompt(systemPrompt, files)
-	if err != nil {
-		return nil, err
+	prompt := systemPrompt
+	if !mechanisms.DisableSkills {
+		var err error
+		prompt, err = skill.RoutingPrompt(systemPrompt, files)
+		if err != nil {
+			return nil, err
+		}
 	}
 	recorder := common.NewRecorder(mechanisms.names()...)
 	tools, err := common.NewSandboxTools(shell, config)
@@ -94,7 +99,9 @@ func New(client inference.Client, shell common.Shell, config common.Config, syst
 		}
 		tools[0] = guardTool{Tool: bash[0], recorder: recorder} // bash comes first
 	}
-	tools = append(tools, skill.Tools(files)...)
+	if !mechanisms.DisableSkills {
+		tools = append(tools, skill.Tools(files)...)
+	}
 	tools = append(tools, rag.SearchTool(search))
 	if mechanisms.RolloutWait {
 		tools = append(tools, rolloutTool{shell: shell, recorder: recorder, now: time.Now, sleep: sleepContext})

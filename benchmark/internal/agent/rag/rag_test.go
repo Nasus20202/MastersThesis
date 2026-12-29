@@ -140,8 +140,21 @@ func TestSearchToolReportsErrors(t *testing.T) {
 	}
 
 	search.Embedder = wordEmbedder{err: errors.New("embedding service unavailable")}
-	result := tool.Execute(context.Background(), inference.ToolCall{Arguments: `{"query":"volume"}`})
+	result := searchTool{search: search}.Execute(context.Background(), inference.ToolCall{Arguments: `{"query":"volume"}`})
 	assert.ErrorContains(t, result.Error, "embedding service unavailable")
 	assert.True(t, strings.HasPrefix(result.Content, "search failed:"))
 	assert.Equal(t, "volume", result.Details.(SearchEvidence).Query)
+}
+
+func TestSearchToolEmptyControlReturnsNoDocumentation(t *testing.T) {
+	search := testSearch(t)
+	search.Empty = true
+	result := searchTool{search: search}.Execute(context.Background(), inference.ToolCall{Arguments: `{"query":"volume"}`})
+
+	require.NoError(t, result.Error)
+	assert.Equal(t, "No documentation matched the query.", result.Content)
+	evidence := result.Details.(SearchEvidence)
+	assert.Equal(t, "volume", evidence.Query)
+	assert.Empty(t, evidence.Hits)
+	assert.False(t, evidence.Truncated)
 }
