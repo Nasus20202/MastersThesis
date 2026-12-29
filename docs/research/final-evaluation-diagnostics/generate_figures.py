@@ -49,7 +49,7 @@ def fig1_empty_rag() -> None:
     ]
     x = np.arange(len(LABELS))
     w = 0.25
-    fig, ax = plt.subplots(figsize=(9.5, 4.4))
+    fig, ax = plt.subplots(figsize=(9.8, 4.9))
 
     for idx, (label, key, color) in enumerate(series):
         cis = [ca["per_model"][m][key] for m in MODELS] + [ca["four_model_mean"][key]]
@@ -67,8 +67,8 @@ def fig1_empty_rag() -> None:
             label=label,
             error_kw={"elinewidth": 1.1, "ecolor": "#1e293b"},
         )
-        for b, val in zip(bars, ys):
-            ax.text(b.get_x() + b.get_width() / 2, val + 0.012, f"{val:.3f}", ha="center", va="bottom", fontsize=7.5)
+        for b, c in zip(bars, cis):
+            ax.text(b.get_x() + b.get_width() / 2, c[2] + 0.012, f"{c[0]:.3f}", ha="center", va="bottom", fontsize=7.4)
 
     # Annotate retrieval lift (RAG - Empty) above each group
     lifts = [ca["per_model"][m]["rag_minus_empty"] for m in MODELS] + [ca["four_model_mean"]["rag_minus_empty"]]
@@ -81,7 +81,7 @@ def fig1_empty_rag() -> None:
         col = "#15803d" if lift[1] > 0 else ("#b91c1c" if lift[2] < 0 else "#334155")
         ax.text(
             x[i],
-            min(1.06, top + 0.035),
+            top + 0.068,
             f"RAG−Empty\n{lift[0]:+.3f}{sig}",
             ha="center",
             va="bottom",
@@ -93,10 +93,11 @@ def fig1_empty_rag() -> None:
     ax.axvline(3.5, color="#94a3b8", linestyle=":", linewidth=1.1)
     ax.set_xticks(x)
     ax.set_xticklabels(LABELS)
-    ax.set_ylim(0.0, 1.15)
+    ax.set_ylim(0.0, 1.18)
+    ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_ylabel("Held-out macro repair score (24 × 5)")
-    ax.set_title("Control A: Held-Out Empty-Index RAG Decomposition (* 95% paired CI excludes 0)")
-    ax.legend(frameon=False, loc="upper left", ncol=3)
+    ax.set_title("Control A: Held-Out Empty-Index RAG Decomposition (* 95% paired CI excludes 0)", pad=28)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3)
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig1_empty_rag_heldout.png", bbox_inches="tight")
     plt.close(fig)
@@ -113,7 +114,7 @@ def fig2_rag_check() -> None:
     ]
     x = np.arange(len(LABELS))
     w = 0.16
-    fig, ax = plt.subplots(figsize=(10.5, 4.6))
+    fig, ax = plt.subplots(figsize=(10.5, 5.1))
 
     for idx, (label, key, color) in enumerate(series):
         cis = [cb["per_model"][m][key] for m in MODELS] + [cb["four_model_mean"][key]]
@@ -144,7 +145,7 @@ def fig2_rag_check() -> None:
         col = "#15803d" if d[1] > 0 else "#475569"
         ax.text(
             x[i],
-            min(1.06, top + 0.03),
+            top + 0.035,
             f"Drop skills\n{d[0]:+.3f}{sig}",
             ha="center",
             va="bottom",
@@ -156,10 +157,11 @@ def fig2_rag_check() -> None:
     ax.axvline(3.5, color="#94a3b8", linestyle=":", linewidth=1.1)
     ax.set_xticks(x)
     ax.set_xticklabels(LABELS)
-    ax.set_ylim(0.0, 1.15)
+    ax.set_ylim(0.0, 1.16)
+    ax.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax.set_ylabel("Held-out macro repair score (24 × 5)")
-    ax.set_title("Control B: Skill-Free Harness (RAG+check) vs Main Conditions (* 95% paired CI excludes 0)")
-    ax.legend(frameon=False, loc="upper left", ncol=3, fontsize=8.5)
+    ax.set_title("Control B: Skill-Free Harness (RAG+check) vs Main Conditions (* 95% paired CI excludes 0)", pad=38)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=3, fontsize=8.5)
     fig.tight_layout()
     fig.savefig(FIG_DIR / "fig2_rag_check_ablation.png", bbox_inches="tight")
     plt.close(fig)
@@ -187,13 +189,14 @@ def fig3_turn_cap_100() -> None:
             (w, c_100, "#16a34a", "100-turn same cond." if i == 0 else None),
         ]:
             ax1.bar(i + off, ci[0], w, yerr=[[_err(ci)[0]], [_err(ci)[1]]], capsize=3, color=col, alpha=0.92, label=lab, error_kw={"elinewidth": 1.1, "ecolor": "#1e293b"})
-            ax1.text(i + off, ci[0] + 0.012, f"{ci[0]:.3f}", ha="center", va="bottom", fontsize=8)
+            ax1.text(i + off, ci[2] + 0.012, f"{ci[0]:.3f}", ha="center", va="bottom", fontsize=7.8)
         sig = " *" if delta[1] > 0 else ""
-        ax1.text(i, max(c_100[2], c_rag[2]) + 0.04, f"100t − 50t: {delta[0]:+.3f}{sig}", ha="center", fontsize=8.5, fontweight="bold", color="#15803d")
+        ax1.text(i, max(c_100[2], c_rag[2]) + 0.068, f"100t − 50t: {delta[0]:+.3f}{sig}", ha="center", fontsize=8.5, fontweight="bold", color="#15803d")
 
     ax1.set_xticks(x)
     ax1.set_xticklabels([g[0] for g in groups])
-    ax1.set_ylim(0.0, 1.08)
+    ax1.set_ylim(0.0, 1.14)
+    ax1.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
     ax1.set_ylabel("Held-out macro repair score")
     ax1.set_title("A. Macro score: 50-turn vs 100-turn cap")
     ax1.legend(frameon=False, loc="upper left", fontsize=8.2)
@@ -233,7 +236,7 @@ def fig3_turn_cap_100() -> None:
         arr = np.asarray(vals, dtype=float)
         ax2.bar(bx, arr, 0.55, bottom=bottom, color=col, label=cname, alpha=0.92)
         for j, v in enumerate(arr):
-            if v >= 8:
+            if v >= 6:
                 ax2.text(bx[j], bottom[j] + v / 2, f"{int(v)}", ha="center", va="center", fontsize=8, fontweight="bold", color="#0f172a")
         bottom += arr
 
