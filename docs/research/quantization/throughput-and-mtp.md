@@ -10,6 +10,10 @@ To measure apples-to-apples speed and VRAM across all 15 checkpoints without con
 
 ## 2. Controlled single-slot RTX 3090 throughput and VRAM (15 checkpoints)
 
+![Runtime GPU VRAM vs GGUF size and VRAM Pareto frontier](figures/fig5_vram_usage.png)
+
+_Figure 5. Panel A compares on-disk GGUF weight size against measured runtime GPU VRAM (`nvidia-smi`, 65,536-token context, 1 slot, `f16` KV cache, MTP on). Panel B plots held-out macro score against runtime GPU VRAM, showing how Gemma 4's compact sliding-window KV footprint places Gemma 4 E2B QAT-Q4 (`2.08 GiB`) and E4B QAT-Q4 (`3.99 GiB`) on the sub-5 GiB runtime VRAM Pareto frontier while Qwen3.5 9B Q4 (`7.70 GiB`, `0.939`) fits inside an 8 GiB GPU._
+
 | Model       | Quantization  | GGUF (GiB) | VRAM (MTP on / off) | MTP off (t/s) | MTP on (t/s) | MTP speedup | Sweep MTP acc. | Held-out MTP acc. | ~3.6K Prefill (t/s) |
 | ----------- | ------------- | ---------: | ------------------: | ------------: | -----------: | ----------: | -------------: | ----------------: | ------------------: |
 | Gemma 4 E2B | `QAT-Q2_K_XL` |       2.04 |   1,712 / 1,624 MiB |         293.3 |        301.8 |       1.03× |          40.9% |             26.9% |              22,864 |

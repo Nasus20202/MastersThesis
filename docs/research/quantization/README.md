@@ -60,6 +60,10 @@ _Figure 3. Panel A shows controlled single-slot RTX 3090 decode throughput (`lla
 
 _Figure 4. Paired per-scenario (`S = 24`) 95% bootstrap intervals for 4-bit retention vs `Q8_0`, QAT vs PTQ on Gemma 4 E4B, 2-bit/3-bit drop vs 4-bit, and headline cross-model iso-VRAM contrasts._
 
+![Runtime GPU VRAM usage and VRAM Pareto frontier](figures/fig5_vram_usage.png)
+
+_Figure 5. Panel A compares on-disk GGUF weight size against measured runtime GPU VRAM (`nvidia-smi`, 65K context, 1 slot, `f16` KV cache, MTP on). Panel B plots held-out macro score against runtime VRAM: Gemma 4 E2B QAT-Q4 (`2.08 GiB`) and E4B QAT-Q4 (`3.99 GiB`) claim the sub-5 GiB runtime VRAM frontier, while Qwen3.5 9B Q4 (`7.70 GiB`, `0.939`) fits inside an 8 GiB GPU._
+
 ## Limitations
 
 - **Single agent condition (`prompt`).** Quantization was swept under `prompt` rather than all six adaptation methods; retrieval or completion checks could shift absolute scores at 3-bit/8-bit, though 2-bit Gemma 4's tool-calling failure is unlikely to be rescued by prompt-level tools.

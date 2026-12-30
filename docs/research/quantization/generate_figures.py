@@ -383,6 +383,141 @@ def fig4_paired_deltas(data: dict) -> None:
     plt.close(fig)
 
 
+def fig5_vram_usage(data: dict) -> None:
+    runs = data["runs"]
+    sweep = (data.get("controlled_speed_sweep") or {}).get("results") or {}
+    if not sweep:
+        return
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.6, 5.6), gridspec_kw={"width_ratios": [1.05, 1.15]})
+
+    # Panel A: GGUF weight size vs actual runtime VRAM (65K ctx, 1 slot, f16 KV, MTP on)
+    order = [
+        ("gemma-4-e2b-qat-q2", "E2B QAT-Q2"),
+        ("gemma-4-e2b",        "E2B QAT-Q4"),
+        ("gemma-4-e2b-q8",     "E2B Q8_0"),
+        ("gemma-4-e4b-qat-q2", "E4B QAT-Q2"),
+        ("gemma-4-e4b-ptq-q2", "E4B PTQ-Q2"),
+        ("gemma-4-e4b",        "E4B QAT-Q4"),
+        ("gemma-4-e4b-ptq-q4", "E4B PTQ-Q4"),
+        ("gemma-4-e4b-q8",     "E4B Q8_0"),
+        ("qwen35-4b-q2",       "Qwen 4B Q2"),
+        ("qwen35-4b",          "Qwen 4B Q4"),
+        ("qwen35-4b-q8",       "Qwen 4B Q8_0"),
+        ("qwen35-9b-q2",       "Qwen 9B Q2"),
+        ("qwen35-9b-q3",       "Qwen 9B Q3"),
+        ("qwen35-9b",          "Qwen 9B Q4"),
+        ("qwen35-9b-q8",       "Qwen 9B Q8_0"),
+    ]
+    y = np.arange(len(order))[::-1]
+    h = 0.36
+
+    gguf_gibs = [runs[pid]["gguf"]["size_gib"] for pid, _ in order]
+    vram_gibs = [sweep[pid]["on_vram"] / 1024.0 for pid, _ in order]
+    cols = [FAMILY_COLORS[runs[pid]["family"]] for pid, _ in order]
+
+    ax1.barh(y + h / 2, gguf_gibs, height=h, color="#94a3b8", alpha=0.85, label="GGUF file size (GiB)")
+    ax1.barh(y - h / 2, vram_gibs, height=h, color=cols, alpha=0.92, label="Runtime VRAM (MTP on, 65K ctx)")
+    for yi, vg in zip(y, vram_gibs):
+        ax1.text(vg + 0.14, yi - h / 2, f"{vg:.2f}", va="center", ha="left", fontsize=7.6, color="#1e293b")
+
+    ax1.axvline(4.0, color="#64748b", linestyle=":", linewidth=1.1)
+    ax1.axvline(8.0, color="#b91c1c", linestyle="--", linewidth=1.2, alpha=0.8)
+    ax1.text(4.08, len(order) - 0.55, "4 GiB", fontsize=7.8, color="#475569", va="top")
+    ax1.text(8.08, len(order) - 0.55, "8 GiB GPU", fontsize=7.8, color="#b91c1c", fontweight="bold", va="top")
+
+    ax1.set_yticks(y)
+    ax1.set_yticklabels([lbl for _, lbl in order], fontsize=8.4)
+    ax1.set_xlim(0, 12.6)
+    ax1.set_xlabel("Memory (GiB)")
+    ax1.set_title("A. Disk GGUF size vs runtime GPU VRAM (65K ctx, 1 slot)")
+    ax1.legend(loc="upper right", fontsize=7.8, frameon=True, framealpha=0.96)
+
+    # Panel B: Accuracy vs actual runtime GPU VRAM Pareto frontier
+    curves = [
+        ("gemma-4-e2b", ["gemma-4-e2b-qat-q2", "gemma-4-e2b", "gemma-4-e2b-q8"], "-"),
+        ("gemma-4-e4b", ["gemma-4-e4b-qat-q2", "gemma-4-e4b", "gemma-4-e4b-q8"], "-"),
+        ("gemma-4-e4b", ["gemma-4-e4b-ptq-q2", "gemma-4-e4b-ptq-q4", "gemma-4-e4b-q8"], ":"),
+        ("qwen35-4b",   ["qwen35-4b-q2", "qwen35-4b", "qwen35-4b-q8"], "-"),
+        ("qwen35-9b",   ["qwen35-9b-q2", "qwen35-9b-q3", "qwen35-9b", "qwen35-9b-q8"], "-"),
+    ]
+    for fam, ids, ls in curves:
+        pts = [(sweep[i]["on_vram"] / 1024.0, runs[i]["macro_ci"][0]) for i in ids if i in sweep]
+        ax2.plot([p[0] for p in pts], [p[1] for p in pts], linestyle=ls, color=FAMILY_COLORS[fam], alpha=0.55, linewidth=1.6)
+
+    # Runtime VRAM Pareto frontier
+    all_pts = sorted(
+        [(sweep[k]["on_vram"] / 1024.0, runs[k]["macro_ci"][0], k) for k in runs if k in sweep],
+        key=lambda t: (t[0], -t[1]),
+    )
+    pareto = []
+    best_y = -1.0
+    for xv, yv, k in all_pts:
+        if yv > best_y + 1e-6:
+            pareto.append((xv, yv, k))
+            best_y = yv
+    ax2.plot(
+        [p[0] for p in pareto], [p[1] for p in pareto],
+        color="#222222", linestyle="--", linewidth=2.0, alpha=0.75,
+        label="Runtime VRAM Pareto frontier", zorder=2,
+    )
+
+    vram_offsets = {
+        "gemma-4-e2b-qat-q2": (8, -4),
+        "gemma-4-e2b":        (-36, 12),
+        "gemma-4-e2b-q8":     (-24, -18),
+        "gemma-4-e4b-qat-q2": (8, -10),
+        "gemma-4-e4b-ptq-q2": (8, 5),
+        "gemma-4-e4b":        (-96, 6),
+        "gemma-4-e4b-ptq-q4": (8, -6),
+        "gemma-4-e4b-q8":     (8, 2),
+        "qwen35-4b-q2":       (8, -4),
+        "qwen35-4b":          (-94, 6),
+        "qwen35-4b-q8":       (8, -4),
+        "qwen35-9b-q2":       (8, -14),
+        "qwen35-9b-q3":       (-102, 6),
+        "qwen35-9b":          (-34, 10),
+        "qwen35-9b-q8":       (-68, -18),
+    }
+    short_names = dict(order)
+    plotted_fams = set()
+    for pid, _ in order:
+        fam = runs[pid]["family"]
+        xv = sweep[pid]["on_vram"] / 1024.0
+        yv = runs[pid]["macro_ci"][0]
+        is_ptq_alt = pid in ("gemma-4-e4b-ptq-q2", "gemma-4-e4b-ptq-q4")
+        lbl = FAMILY_LABELS[fam] if (fam not in plotted_fams and not is_ptq_alt) else None
+        if lbl:
+            plotted_fams.add(fam)
+        ax2.scatter(
+            [xv], [yv], s=74, color=FAMILY_COLORS[fam],
+            facecolors="white" if is_ptq_alt else FAMILY_COLORS[fam],
+            edgecolors=FAMILY_COLORS[fam], linewidths=1.7, zorder=4, label=lbl,
+        )
+        dx, dy = vram_offsets.get(pid, (6, 4))
+        ax2.annotate(
+            f"{short_names[pid]} ({yv:.3f})",
+            xy=(xv, yv), xytext=(dx, dy), textcoords="offset points",
+            fontsize=7.9, color="#222222",
+        )
+
+    ax2.axvline(4.0, color="#64748b", linestyle=":", linewidth=1.1)
+    ax2.axvline(8.0, color="#b91c1c", linestyle="--", linewidth=1.2, alpha=0.8)
+    ax2.text(4.08, 0.99, "4 GiB", fontsize=7.8, color="#475569", va="top")
+    ax2.text(8.08, 0.99, "8 GiB GPU", fontsize=7.8, color="#b91c1c", fontweight="bold", va="top")
+
+    ax2.set_xlim(1.0, 11.7)
+    ax2.set_ylim(0.12, 1.02)
+    ax2.set_xlabel("Measured runtime GPU VRAM (GiB, 65K ctx, 1 slot, MTP on)")
+    ax2.set_ylabel("Held-out macro score")
+    ax2.set_title("B. Accuracy vs actual runtime GPU VRAM")
+    ax2.legend(loc="lower right", fontsize=7.9, frameon=True, framealpha=0.94)
+
+    fig.tight_layout()
+    fig.savefig(FIG_DIR / "fig5_vram_usage.png", bbox_inches="tight")
+    plt.close(fig)
+
+
 def main() -> None:
     setup_style()
     FIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -391,7 +526,8 @@ def main() -> None:
     fig2_iso_vram_frontier(data)
     fig3_throughput_and_mtp(data)
     fig4_paired_deltas(data)
-    print("Generated 4 figures in", FIG_DIR)
+    fig5_vram_usage(data)
+    print("Generated 5 figures in", FIG_DIR)
 
 
 if __name__ == "__main__":
