@@ -62,6 +62,8 @@
 
 - **kind** — Kubernetes in Docker, used to run local Kubernetes clusters for benchmark scenarios. See the [kind documentation](https://kind.sigs.k8s.io/docs/) and [Wikipedia: Kubernetes](https://en.wikipedia.org/wiki/Kubernetes).
 
+- **K-quants (`Q3_K_M`, `Q4_K_M`)** — `llama.cpp`'s super-block quantization schemes that group weights into 256-value super-blocks with quantized per-sub-block scales; the suffix (`S`, `M`, `L`) selects how aggressively sensitive tensors (such as attention `v_proj` and MLP `down_proj`) are promoted to higher precision (`M` = medium, the standard balanced tier). See [the quantization sweep](research/quantization/README.md).
+
 - **Learning rate** — the size of each weight change in training. See [fine-tuning concepts](research/fine-tuning-proof-of-concept/concepts.md#training).
 
 - **Loss (cross-entropy)** — the mean negative log probability the model gives the correct next token, over the target tokens; lower is better. See [fine-tuning concepts](research/fine-tuning-proof-of-concept/concepts.md#training).
@@ -88,15 +90,21 @@
 
 - **Perplexity** — the exponential of the loss; measured on the served model with and without the adapter. See [fine-tuning concepts](research/fine-tuning-proof-of-concept/concepts.md#training).
 
+- **Post-training quantization (PTQ)** — compressing an already-trained model's weights to lower precision (such as 2-bit, 3-bit, 4-bit or 8-bit) after training finishes, without updating the weights via gradient descent; contrasted with QAT. See [the quantization sweep](research/quantization/README.md).
+
 - **Projection** — a weight matrix that maps a token's vector to another vector; each layer type has its own named projections (`q_proj` … `o_proj` in attention, `in_proj_qkv`, `in_proj_z`, `in_proj_a`, `in_proj_b`, `out_proj` in Gated DeltaNet, `gate_proj`, `up_proj`, `down_proj` in the MLP). LoRA adapts projections by name. See [fine-tuning concepts](research/fine-tuning-proof-of-concept/concepts.md#projections-by-name).
 
 - **Prompt condition** — the benchmark condition that adds an approved system prompt to the baseline capabilities. See [research-design.md](research-design.md) and [Wikipedia: Prompt engineering](https://en.wikipedia.org/wiki/Prompt_engineering).
 
 - **Pull-through registry cache** — a local cache that mirrors upstream container registries for the kind clusters. See [tech-stack.md](tech-stack.md) and [Wikipedia: Cache (computing)](https://en.wikipedia.org/wiki/Cache_%28computing%29).
 
+- **Q8_0** — 8-bit uniform block quantization in `llama.cpp` (blocks of 32 weights sharing one `float16` scale); used in this project as the near-lossless reference ceiling for the quantization sweep and for external Gemma 4 MTP drafters. See [the quantization sweep](research/quantization/README.md).
+
 - **QLoRA** — LoRA on a base model stored in 4 bits (NF4); less memory, slower, and the adapter trains against quantized weights. See [fine-tuning concepts](research/fine-tuning-proof-of-concept/concepts.md#qlora) and [Dettmers et al., 2023](https://arxiv.org/abs/2305.14314).
 
 - **Quantization** — storing model weights at reduced numeric precision to lower memory use and speed up inference; each model profile pins the exact GGUF quantization of its artifact. See [tech-stack.md](tech-stack.md) and [Wikipedia: Quantization (signal processing)](https://en.wikipedia.org/wiki/Quantization_%28signal_processing%29).
+
+- **Quantization-aware training (QAT)** — training or fine-tuning a model while simulating low-precision rounding in the forward pass so the weights adapt to quantization noise before export; evaluated here on Google's official Gemma 4 QAT checkpoints against standard PTQ. See [the quantization sweep](research/quantization/README.md).
 
 - **Query, key and value** — the three vectors attention makes per token (`q_proj`, `k_proj`, `v_proj`): what the token looks for, what it offers, and what it passes on. See [fine-tuning concepts](research/fine-tuning-proof-of-concept/concepts.md#projections-by-name).
 
@@ -136,9 +144,13 @@
 
 - **Tool calling** — the model's structured request to invoke an external function or operational tool. See the [llama.cpp function-calling documentation](https://github.com/ggml-org/llama.cpp/blob/master/docs/function-calling.md).
 
+- **TQ2_0** — 2-bit ternary quantization format in `llama.cpp` (weights in `{-1, 0, +1}` with block scales) used for selected embedding tensors in Unsloth's Gemma 4 QAT 2-bit GGUFs; requires a `llama.cpp` build with native CUDA `TQ2_0` kernels (`b13741`+) to avoid silent CPU fallback. See [the quantization throughput analysis](research/quantization/throughput-and-mtp.md).
+
 - **Training-data leakage** — inclusion of benchmark information in adaptation data in a way that can give the adapted model access to the evaluation task or answer. See [benchmark.md](benchmark.md) and [Wikipedia: Leakage (machine learning)](https://en.wikipedia.org/wiki/Leakage_%28machine_learning%29).
 
 - **Trajectory** — the full record of one attempt: system prompt, task, reasoning, tool calls, tool results and final report. Successful trajectories are the fine-tuning examples (D-054).
+
+- **Unsloth Dynamic (`UD-Q2_K_XL`, `UD-Q4_K_XL`)** — Unsloth's mixed-precision GGUF quantization recipes that assign higher bit-widths to sensitive layers (embeddings, attention projections and norms) and lower bit-widths to bulk MLP layers; `XL` denotes the largest (most conservative) dynamic tier within a nominal bit-width. See [the quantization sweep](research/quantization/README.md).
 
 - **Validation scenario (fine-tuning)** — a development scenario kept out of the training data and used to select the training configuration (D-055).
 
