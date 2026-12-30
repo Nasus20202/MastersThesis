@@ -37,12 +37,13 @@ func OpenSearch(ctx context.Context, values benchmarkconfig.RetrievalConfig) (*r
 	if err != nil {
 		return nil, results.RetrievalProvenance{}, err
 	}
-	search := &ragagent.Search{Index: index, Embedder: embedder, Mode: settings.Mode, TopK: settings.TopK, MaxBytes: settings.MaxBytes}
+	search := &ragagent.Search{Index: index, Embedder: embedder, Mode: settings.Mode, TopK: settings.TopK, MaxBytes: settings.MaxBytes, Empty: values.Empty}
 	provenance := results.RetrievalProvenance{
 		Mode:              string(settings.Mode),
 		Chunking:          string(settings.Chunking),
 		TopK:              settings.TopK,
 		MaxBytes:          settings.MaxBytes,
+		Empty:             values.Empty,
 		IndexSHA256:       digest,
 		CorpusRevision:    index.Metadata().CorpusRevision,
 		EmbeddingArtifact: embedding.Artifact,

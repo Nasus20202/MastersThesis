@@ -29,6 +29,18 @@ type RunMetadata struct {
 	// Sampling is recorded only for benchmark runs, read from the inference
 	// server before the first attempt.
 	Sampling *SamplingProvenance `json:"sampling,omitempty"`
+	// Loop records the effective agent loop limits so resumes cannot mix budgets.
+	Loop *LoopProvenance `json:"loop,omitempty"`
+}
+
+type LoopProvenance struct {
+	MaxTurns           int     `json:"max_turns"`
+	MaxToolCalls       int     `json:"max_tool_calls"`
+	ToolTimeoutSeconds float64 `json:"tool_timeout_seconds"`
+	TimeoutSeconds     float64 `json:"timeout_seconds"`
+	MaxTokens          int     `json:"max_tokens,omitempty"`
+	MaxOutputBytes     int     `json:"max_output_bytes"`
+	FileTools          bool    `json:"file_tools,omitempty"`
 }
 
 type SamplingProvenance struct {
@@ -41,6 +53,7 @@ type RetrievalProvenance struct {
 	Chunking          string `json:"chunking"`
 	TopK              int    `json:"top_k"`
 	MaxBytes          int    `json:"max_bytes"`
+	Empty             bool   `json:"empty,omitempty"`
 	IndexSHA256       string `json:"index_sha256"`
 	CorpusRevision    string `json:"corpus_revision"`
 	EmbeddingArtifact string `json:"embedding_artifact"`

@@ -25,6 +25,7 @@ type RetrievalConfig struct {
 	TopK     *int   `yaml:"top_k,omitempty"`
 	MaxBytes *int   `yaml:"max_bytes,omitempty"`
 	IndexDir string `yaml:"index_dir,omitempty"`
+	Empty    bool   `yaml:"empty,omitempty"`
 
 	MaxChunkBytes    *int `yaml:"max_chunk_bytes,omitempty"`
 	WindowOverlap    *int `yaml:"window_overlap,omitempty"`
@@ -81,6 +82,7 @@ type RAGAgentConfig struct {
 type HarnessAgentConfig struct {
 	SystemPromptFile string                  `yaml:"system_prompt_file,omitempty"`
 	SkillsDir        string                  `yaml:"skills_dir,omitempty"`
+	Skills           *bool                   `yaml:"skills,omitempty"`
 	Mechanisms       HarnessMechanismsConfig `yaml:"mechanisms,omitempty"`
 	Limits           HarnessLimitsConfig     `yaml:"limits,omitempty"`
 	// KubectlGuard is the kubectl-guard program that mechanisms B and C

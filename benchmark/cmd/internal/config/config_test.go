@@ -14,7 +14,7 @@ func TestLoadLayersFilesAndResolvesAgentPaths(t *testing.T) {
 	basePath := filepath.Join(directory, "base.yaml")
 	overlayPath := filepath.Join(directory, "overlay.yaml")
 	require.NoError(t, os.WriteFile(basePath, []byte("logging:\n  level: info\nagents:\n  loop:\n    max_turns: 25\n    max_tool_calls: 50\n    tool_timeout_seconds: 60\n    timeout_seconds: 300\n  prompt:\n    system_prompt_file: default.md\n  skill:\n    system_prompt_file: default-skill.md\n    skills_dir: skills\n  rag:\n    system_prompt_file: rag.md\n  harness:\n    system_prompt_file: harness.md\n    skills_dir: harness-skills\n"), 0o600))
-	require.NoError(t, os.WriteFile(overlayPath, []byte("logging:\n  format: json\nagents:\n  loop:\n    timeout_seconds: 120\n  prompt:\n    system_prompt_file: candidate.md\n  skill:\n    system_prompt_file: candidate-skill.md\n    skills_dir: candidate-skills\n"), 0o600))
+	require.NoError(t, os.WriteFile(overlayPath, []byte("logging:\n  format: json\nagents:\n  loop:\n    timeout_seconds: 120\n  prompt:\n    system_prompt_file: candidate.md\n  skill:\n    system_prompt_file: candidate-skill.md\n    skills_dir: candidate-skills\n  harness:\n    skills: false\n"), 0o600))
 
 	config, err := Load(basePath, overlayPath)
 	require.NoError(t, err)
@@ -30,6 +30,8 @@ func TestLoadLayersFilesAndResolvesAgentPaths(t *testing.T) {
 	assert.Equal(t, filepath.Join(directory, "rag.md"), config.Agents.RAG.SystemPromptFile)
 	assert.Equal(t, filepath.Join(directory, "harness.md"), config.Agents.Harness.SystemPromptFile)
 	assert.Equal(t, filepath.Join(directory, "harness-skills"), config.Agents.Harness.SkillsDir)
+	require.NotNil(t, config.Agents.Harness.Skills)
+	assert.False(t, *config.Agents.Harness.Skills)
 }
 
 func TestLoadResolvesRetrievalIndexDir(t *testing.T) {

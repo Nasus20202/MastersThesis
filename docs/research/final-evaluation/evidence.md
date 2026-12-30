@@ -24,6 +24,24 @@ All 52 runs served `llama.cpp` CUDA `b10964` on Vast.ai RTX 3090 (24 GB) instanc
 
 Serving LoRA adapters alongside the base model reduced per-slot decode speed by 13%–23% on Qwen3.5 (23.5 vs 27.1 t/s on 4B; 21.1 vs 27.3 t/s on 9B) and up to 50%–60% on Gemma 4 (20.2 vs 40.0 t/s on E2B; 15.9 vs 39.5 t/s on E4B, where longer contexts and higher active slot saturation compounded LoRA overhead). MTP draft acceptance stayed within 1–2 percentage points between base and LoRA conditions, confirming that the Qwen-teacher adapter preserved speculative-decoding efficiency.
 
+## Token accounting (52 runs, 4,168 attempts)
+
+Across all 52 canonical runs, inference processed **968.78M total tokens**: `947.46M` prompt tokens (`912.12M` KV-cache hits = **96.3%** cache hit rate, `35.34M` newly prefilled) and `21.33M` generated output tokens (**56.0%** MTP draft acceptance).
+
+| Split & Model            |   Runs |  Attempts | Total tokens | Prompt tokens | KV-cache hit | New prefill |  Generated |  MTP acc. |
+| ------------------------ | -----: | --------: | -----------: | ------------: | -----------: | ----------: | ---------: | --------: |
+| Held-out — Gemma 4 E2B   |      6 |       720 |       87.19M |        84.10M |        95.6% |       3.67M |      3.09M |     40.5% |
+| Held-out — Gemma 4 E4B   |      6 |       720 |       89.36M |        86.26M |        95.1% |       4.26M |      3.09M |     53.9% |
+| Held-out — Qwen3.5 4B    |      6 |       720 |      311.52M |       306.32M |        97.1% |       8.85M |      5.20M |     63.1% |
+| Held-out — Qwen3.5 9B    |      6 |       720 |      199.76M |       195.98M |        96.0% |       7.84M |      3.78M |     67.7% |
+| **Held-out subtotal**    | **24** | **2,880** |  **687.83M** |   **672.66M** |    **96.3%** |  **24.62M** | **15.17M** | **56.0%** |
+| Dev — Gemma 4 E2B        |      7 |       322 |       33.98M |        32.73M |        95.3% |       1.54M |      1.26M |     40.3% |
+| Dev — Gemma 4 E4B        |      7 |       322 |       31.35M |        30.16M |        93.8% |       1.86M |      1.19M |     54.0% |
+| Dev — Qwen3.5 4B         |      7 |       322 |      125.53M |       123.44M |        97.0% |       3.66M |      2.09M |     63.3% |
+| Dev — Qwen3.5 9B         |      7 |       322 |       90.09M |        88.46M |        95.9% |       3.65M |      1.62M |     68.0% |
+| **Development subtotal** | **28** | **1,288** |  **280.95M** |   **274.80M** |    **96.1%** |  **10.72M** |  **6.16M** | **56.1%** |
+| **Total (52 runs)**      | **52** | **4,168** |  **968.78M** |   **947.46M** |    **96.3%** |  **35.34M** | **21.33M** | **56.0%** |
+
 ## Infrastructure recovery log
 
 No valid attempt was discarded or re-run; all five 1,800-second timeouts (three held-out Gemma FT, two development Gemma FT), turn-limit endings and token-limit endings remain in the dataset. Only attempts lost to transient Vast.ai TCP `i/o timeout` errors were retried and merged with `make benchmark-merge`:

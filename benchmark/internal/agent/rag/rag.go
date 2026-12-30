@@ -28,6 +28,7 @@ type Search struct {
 	Mode     retrieval.Mode
 	TopK     int
 	MaxBytes int
+	Empty    bool
 }
 
 // New builds the RAG condition. A blank systemPrompt uses the embedded
@@ -78,9 +79,13 @@ func (t searchTool) Execute(ctx context.Context, call inference.ToolCall) common
 	if query == "" {
 		return common.Failed(errors.New("search query is required"), nil)
 	}
-	hits, err := t.search.Index.Search(ctx, t.search.Embedder, t.search.Mode, query, t.search.TopK)
-	if err != nil {
-		return common.Failed(fmt.Errorf("search failed: %w", err), SearchEvidence{Query: query})
+	var hits []retrieval.Hit
+	if !t.search.Empty {
+		var err error
+		hits, err = t.search.Index.Search(ctx, t.search.Embedder, t.search.Mode, query, t.search.TopK)
+		if err != nil {
+			return common.Failed(fmt.Errorf("search failed: %w", err), SearchEvidence{Query: query})
+		}
 	}
 	content, truncated := retrieval.Render(hits, t.search.MaxBytes)
 	return common.ToolResult{Content: content, Details: SearchEvidence{Query: query, Truncated: truncated, Hits: hits}}

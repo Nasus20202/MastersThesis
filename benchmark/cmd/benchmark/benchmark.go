@@ -89,6 +89,10 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 		defer search.Index.Close()
 		retrievalProvenance = &provenance
 	}
+	loopProvenance, err := commandagent.LoopProvenance(options.config.Agents.Loop)
+	if err != nil {
+		return err
+	}
 	agentFactories := make(map[commandagent.Name]rootagent.Factory, len(agentNames))
 	for _, agentName := range agentNames {
 		agentFactory, err := commandagent.NewFactory(agentName, options.config, search)
@@ -102,7 +106,7 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 	if resumeID != "" {
 		store, err = results.Resume(resultsDir, resumeID)
 		if err == nil {
-			err = validateResumeMetadata(store.Metadata(), agentNames, repeat, scenarioIDs(definitions), retrievalProvenance, sampling)
+			err = validateResumeMetadata(store.Metadata(), agentNames, repeat, scenarioIDs(definitions), retrievalProvenance, sampling, &loopProvenance)
 		}
 	} else {
 		store, err = startRun(ctx, results.RunMetadata{
@@ -115,6 +119,7 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 			TagSelector:      options.tags.String(),
 			Retrieval:        retrievalProvenance,
 			Sampling:         sampling,
+			Loop:             &loopProvenance,
 		})
 	}
 	if err != nil {
@@ -180,7 +185,7 @@ func runBenchmark(ctx context.Context, options runOptions, inputs []string, agen
 	})
 }
 
-func validateResumeMetadata(metadata results.RunMetadata, agents []commandagent.Name, repeat int, scenarios []string, retrieval *results.RetrievalProvenance, sampling *results.SamplingProvenance) error {
+func validateResumeMetadata(metadata results.RunMetadata, agents []commandagent.Name, repeat int, scenarios []string, retrieval *results.RetrievalProvenance, sampling *results.SamplingProvenance, loop *results.LoopProvenance) error {
 	if metadata.RunType != results.RunTypeBenchmark {
 		return fmt.Errorf("run %q is not a benchmark run", metadata.RunID)
 	}
@@ -199,6 +204,9 @@ func validateResumeMetadata(metadata results.RunMetadata, agents []commandagent.
 	}
 	if !equalPointers(metadata.Sampling, sampling) {
 		return fmt.Errorf("resume sampling %+v does not match run sampling %+v", sampling, metadata.Sampling)
+	}
+	if !equalPointers(metadata.Loop, loop) {
+		return fmt.Errorf("resume loop %+v does not match run loop %+v", loop, metadata.Loop)
 	}
 	return nil
 }
