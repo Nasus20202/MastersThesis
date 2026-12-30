@@ -213,46 +213,69 @@ def fig2_iso_vram_frontier(data: dict) -> None:
 
 def fig3_throughput_and_mtp(data: dict) -> None:
     runs = data["runs"]
-    fig, axes = plt.subplots(1, 2, figsize=(12.8, 4.9))
+    sweep = (data.get("controlled_speed_sweep") or {}).get("results") or {}
+    fig, axes = plt.subplots(1, 2, figsize=(13.2, 5.1))
 
-    series_defs = [
+    primary_series = [
+        ("gemma-4-e2b", ["gemma-4-e2b-qat-q2", "gemma-4-e2b", "gemma-4-e2b-q8"], "o", "Gemma 4 E2B (QAT Q2/Q4, Q8)"),
+        ("gemma-4-e4b", ["gemma-4-e4b-qat-q2", "gemma-4-e4b", "gemma-4-e4b-q8"], "s", "Gemma 4 E4B (QAT Q2/Q4, Q8)"),
+        ("qwen35-4b",   ["qwen35-4b-q2", "qwen35-4b", "qwen35-4b-q8"], "^", "Qwen3.5 4B (PTQ)"),
+        ("qwen35-9b",   ["qwen35-9b-q2", "qwen35-9b-q3", "qwen35-9b", "qwen35-9b-q8"], "D", "Qwen3.5 9B (PTQ)"),
+    ]
+
+    # Panel A: Controlled 1-slot RTX 3090 decode throughput (solid = MTP on, dotted = MTP off)
+    ax = axes[0]
+    for fam, ids, marker, label in primary_series:
+        present = [i for i in ids if i in sweep]
+        xs = [runs[i]["bits"] for i in present]
+        ys_on = [sweep[i]["on_tg"] for i in present]
+        ys_off = [sweep[i]["off_tg"] for i in present]
+        ax.plot(
+            xs, ys_on, marker=marker, linestyle="-", color=FAMILY_COLORS[fam],
+            linewidth=2.0, markersize=6.8, label=label,
+        )
+        ax.plot(
+            xs, ys_off, marker=marker, linestyle=":", color=FAMILY_COLORS[fam],
+            markerfacecolor="white", markeredgewidth=1.2, linewidth=1.3, markersize=5.2, alpha=0.72,
+        )
+    # Also show E4B PTQ-Q2 / PTQ-Q4 MTP-on points as hollow squares
+    ptq_ids = ["gemma-4-e4b-ptq-q2", "gemma-4-e4b-ptq-q4", "gemma-4-e4b-q8"]
+    if all(i in sweep for i in ptq_ids):
+        ax.plot(
+            [runs[i]["bits"] for i in ptq_ids],
+            [sweep[i]["on_tg"] for i in ptq_ids],
+            marker="s", linestyle="--", color=FAMILY_COLORS["gemma-4-e4b"],
+            markerfacecolor="white", markeredgewidth=1.4, linewidth=1.4, markersize=6.0,
+            label="Gemma 4 E4B (PTQ Q2/Q4, MTP on)",
+        )
+    # Dummy legend entry explaining dotted = MTP off
+    ax.plot([], [], linestyle=":", color="#444444", linewidth=1.4, label="Dotted = MTP off (same family color)")
+
+    # Callout for b10964 TQ2_0 CPU fallback
+    ax.scatter([2.0], [3.1], marker="x", s=70, color="#666666", linewidths=2.0, zorder=5)
+    ax.annotate(
+        "b10964 TQ2_0 CPU fallback\n(3.1 t/s; fixed in b13741)",
+        xy=(2.0, 3.1), xytext=(2.7, 28),
+        arrowprops={"arrowstyle": "->", "color": "#555555", "lw": 1.1},
+        fontsize=8.1, color="#444444",
+    )
+    ax.set_xticks([2, 3, 4, 8])
+    ax.set_xticklabels(["2-bit", "3-bit", "4-bit", "8-bit"])
+    ax.set_ylim(-10, 505)
+    ax.set_ylabel("Single-slot decode throughput (tok/s)")
+    ax.set_title("A. Controlled 1-slot decode on RTX 3090 (b13741, MTP on vs off)")
+    ax.legend(loc="upper right", fontsize=7.6, frameon=True, framealpha=0.96, ncol=1)
+
+    # Panel B: Live held-out benchmark MTP draft acceptance (%) — concurrency-invariant
+    ax = axes[1]
+    series_b = [
         ("gemma-4-e2b", ["gemma-4-e2b-qat-q2", "gemma-4-e2b", "gemma-4-e2b-q8"], "o", "-", "Gemma 4 E2B"),
         ("gemma-4-e4b", ["gemma-4-e4b-qat-q2", "gemma-4-e4b", "gemma-4-e4b-q8"], "s", "-", "Gemma 4 E4B (QAT Q2/Q4)"),
         ("gemma-4-e4b", ["gemma-4-e4b-ptq-q2", "gemma-4-e4b-ptq-q4", "gemma-4-e4b-q8"], "s", "--", "Gemma 4 E4B (PTQ Q2/Q4)"),
         ("qwen35-4b",   ["qwen35-4b-q2", "qwen35-4b", "qwen35-4b-q8"], "^", "-", "Qwen3.5 4B"),
         ("qwen35-9b",   ["qwen35-9b-q2", "qwen35-9b-q3", "qwen35-9b", "qwen35-9b-q8"], "D", "-", "Qwen3.5 9B"),
     ]
-
-    # Panel A: Peak uncontended decode throughput (p99 tok/s) vs bit width
-    ax = axes[0]
-    for fam, ids, marker, ls, label in series_defs:
-        present = [i for i in ids if i in runs]
-        xs = [runs[i]["bits"] for i in present]
-        ys = [runs[i]["tokens"]["decode_tps_p99"] for i in present]
-        mfc = "white" if ls == "--" else FAMILY_COLORS[fam]
-        ax.plot(
-            xs, ys, marker=marker, linestyle=ls, color=FAMILY_COLORS[fam],
-            markerfacecolor=mfc, markeredgewidth=1.4, linewidth=1.9, markersize=6.8,
-            label=label,
-        )
-    # Callout for b10964 TQ2_0 CPU fallback
-    ax.scatter([2.0], [3.1], marker="x", s=70, color="#666666", linewidths=2.0, zorder=5)
-    ax.annotate(
-        "b10964 TQ2_0 CPU fallback\n(3.1 t/s; fixed in b13741)",
-        xy=(2.0, 3.1), xytext=(2.55, 22),
-        arrowprops={"arrowstyle": "->", "color": "#555555", "lw": 1.1},
-        fontsize=8.2, color="#444444",
-    )
-    ax.set_xticks([2, 3, 4, 8])
-    ax.set_xticklabels(["2-bit", "3-bit", "4-bit", "8-bit"])
-    ax.set_ylim(-5, 325)
-    ax.set_ylabel("Peak single-slot decode throughput (p99 tok/s)")
-    ax.set_title("A. Peak decode speed on RTX 3090 (MTP enabled)")
-    ax.legend(loc="upper right", fontsize=8.0, frameon=True, framealpha=0.94, ncol=1)
-
-    # Panel B: Concurrency-invariant MTP draft acceptance (%)
-    ax = axes[1]
-    for fam, ids, marker, ls, label in series_defs:
+    for fam, ids, marker, ls, label in series_b:
         present = [i for i in ids if i in runs]
         xs = [runs[i]["bits"] for i in present]
         ys = [runs[i]["tokens"]["mtp_acc_pct"] for i in present]
@@ -265,8 +288,8 @@ def fig3_throughput_and_mtp(data: dict) -> None:
     ax.set_xticks([2, 3, 4, 8])
     ax.set_xticklabels(["2-bit", "3-bit", "4-bit", "8-bit"])
     ax.set_ylim(20, 76)
-    ax.set_ylabel("MTP draft token acceptance (%)")
-    ax.set_title("B. Speculative MTP acceptance (concurrency-invariant)")
+    ax.set_ylabel("Held-out benchmark MTP draft acceptance (%)")
+    ax.set_title("B. Speculative MTP acceptance in held-out runs (concurrency-invariant)")
     ax.annotate(
         "External Q8_0 drafter\ndiverges at 2-bit (−15 pp)",
         xy=(2.0, runs["gemma-4-e2b-qat-q2"]["tokens"]["mtp_acc_pct"]),

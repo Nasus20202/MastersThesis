@@ -487,6 +487,9 @@ def main() -> None:
     new_runs = [r for r in runs.values() if r["source"] == "new"]
     all_runs = list(runs.values())
 
+    speed_sweep_path = QUANT_RAW / "speed-sweep-rtx3090-b13741.json"
+    controlled_speed = json.loads(speed_sweep_path.read_text()) if speed_sweep_path.exists() else None
+
     summary = {
         "totals_new": sum_totals(new_runs),
         "totals_all_15": sum_totals(all_runs),
@@ -494,6 +497,7 @@ def main() -> None:
         "within_family": within_family,
         "qat_vs_ptq": qat_vs_ptq,
         "iso_vram": iso_vram,
+        "controlled_speed_sweep": controlled_speed,
         "runs": runs,
     }
 

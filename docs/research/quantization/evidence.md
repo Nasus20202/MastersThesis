@@ -4,23 +4,23 @@
 
 Every checkpoint is pinned by HuggingFace repository, commit revision, filename and SHA-256 digest under `benchmark/model-profiles/<profile>.env` with vendor sampling presets in `inference/models-preset.ini`. The four Q4 anchor runs (`source = anchor`) are reused directly from `docs/research/final-evaluation/raw/held-out/<model>/prompt/`.
 
-| Profile              | Source | Repository                    | GGUF file                            | Size (GiB) | Build    | SHA-256 (first 12) |
-| -------------------- | ------ | ----------------------------- | ------------------------------------ | ---------: | -------- | ------------------ |
-| `gemma-4-e2b-qat-q2` | New    | `unsloth/gemma-4-E2B-it-GGUF` | `gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf` |      2.036 | `b13741` | `0a5bbc20f91f`     |
-| `gemma-4-e2b`        | Anchor | `unsloth/gemma-4-E2B-it-GGUF` | `gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf` |      2.440 | `b10964` | `e531007218df`     |
-| `gemma-4-e2b-q8`     | New    | `unsloth/gemma-4-E2B-it-GGUF` | `gemma-4-E2B-it-Q8_0.gguf`           |      4.702 | `b10964` | `605d3c2647d7`     |
-| `gemma-4-e4b-qat-q2` | New    | `unsloth/gemma-4-E4B-it-GGUF` | `gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf` |      2.998 | `b13741` | `79dde517866c`     |
-| `gemma-4-e4b-ptq-q2` | New    | `unsloth/gemma-4-E4B-it-GGUF` | `gemma-4-E4B-it-UD-Q2_K_XL.gguf`     |      3.499 | `b10964` | `cc92186419be`     |
-| `gemma-4-e4b`        | Anchor | `unsloth/gemma-4-E4B-it-GGUF` | `gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf` |      3.926 | `b10964` | `df0fd4ee0707`     |
-| `gemma-4-e4b-ptq-q4` | New    | `unsloth/gemma-4-E4B-it-GGUF` | `gemma-4-E4B-it-UD-Q4_K_XL.gguf`     |      4.774 | `b10964` | `3cf61de12daa`     |
-| `gemma-4-e4b-q8`     | New    | `unsloth/gemma-4-E4B-it-GGUF` | `gemma-4-E4B-it-Q8_0.gguf`           |      7.630 | `b10964` | `f8854aa4480d`     |
-| `qwen35-4b-q2`       | New    | `unsloth/Qwen3.5-4B-GGUF`     | `Qwen3.5-4B-UD-Q2_K_XL.gguf`         |      1.976 | `b10964` | `8731639bc713`     |
-| `qwen35-4b`          | Anchor | `unsloth/Qwen3.5-4B-GGUF`     | `Qwen3.5-4B-Q4_K_M.gguf`             |      2.640 | `b10964` | `3874209241c9`     |
-| `qwen35-4b-q8`       | New    | `unsloth/Qwen3.5-4B-GGUF`     | `Qwen3.5-4B-Q8_0.gguf`               |      4.294 | `b10964` | `4f40ff26e3b6`     |
-| `qwen35-9b-q2`       | New    | `unsloth/Qwen3.5-9B-GGUF`     | `Qwen3.5-9B-UD-Q2_K_XL.gguf`         |      4.136 | `b10964` | `1a7218bf3674`     |
-| `qwen35-9b-q3`       | New    | `unsloth/Qwen3.5-9B-GGUF`     | `Qwen3.5-9B-Q3_K_M.gguf`             |      4.503 | `b10964` | `b29f4ce42573`     |
-| `qwen35-9b`          | Anchor | `unsloth/Qwen3.5-9B-GGUF`     | `Qwen3.5-9B-Q4_K_M.gguf`             |      5.466 | `b10964` | `e8dd94817e95`     |
-| `qwen35-9b-q8`       | New    | `unsloth/Qwen3.5-9B-GGUF`     | `Qwen3.5-9B-Q8_0.gguf`               |      9.114 | `b10964` | `107125cda29d`     |
+| Profile              | Source | Repository                        | GGUF file                            | Size (GiB) | Build    | SHA-256 (first 12) |
+| -------------------- | ------ | --------------------------------- | ------------------------------------ | ---------: | -------- | ------------------ |
+| `gemma-4-e2b-qat-q2` | New    | `unsloth/gemma-4-E2B-it-qat-GGUF` | `gemma-4-E2B-it-qat-UD-Q2_K_XL.gguf` |      2.036 | `b13741` | `0a5bbc20f91f`     |
+| `gemma-4-e2b`        | Anchor | `unsloth/gemma-4-E2B-it-qat-GGUF` | `gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf` |      2.440 | `b10964` | `e531007218df`     |
+| `gemma-4-e2b-q8`     | New    | `unsloth/gemma-4-E2B-it-GGUF`     | `gemma-4-E2B-it-Q8_0.gguf`           |      4.702 | `b10964` | `605d3c2647d7`     |
+| `gemma-4-e4b-qat-q2` | New    | `unsloth/gemma-4-E4B-it-qat-GGUF` | `gemma-4-E4B-it-qat-UD-Q2_K_XL.gguf` |      2.998 | `b13741` | `79dde517866c`     |
+| `gemma-4-e4b-ptq-q2` | New    | `unsloth/gemma-4-E4B-it-GGUF`     | `gemma-4-E4B-it-UD-Q2_K_XL.gguf`     |      3.499 | `b10964` | `cc92186419be`     |
+| `gemma-4-e4b`        | Anchor | `unsloth/gemma-4-E4B-it-qat-GGUF` | `gemma-4-E4B-it-qat-UD-Q4_K_XL.gguf` |      3.926 | `b10964` | `df0fd4ee0707`     |
+| `gemma-4-e4b-ptq-q4` | New    | `unsloth/gemma-4-E4B-it-GGUF`     | `gemma-4-E4B-it-UD-Q4_K_XL.gguf`     |      4.774 | `b10964` | `3cf61de12daa`     |
+| `gemma-4-e4b-q8`     | New    | `unsloth/gemma-4-E4B-it-GGUF`     | `gemma-4-E4B-it-Q8_0.gguf`           |      7.630 | `b10964` | `f8854aa4480d`     |
+| `qwen35-4b-q2`       | New    | `unsloth/Qwen3.5-4B-MTP-GGUF`     | `Qwen3.5-4B-UD-Q2_K_XL.gguf`         |      1.976 | `b10964` | `8731639bc713`     |
+| `qwen35-4b`          | Anchor | `unsloth/Qwen3.5-4B-MTP-GGUF`     | `Qwen3.5-4B-Q4_K_M.gguf`             |      2.640 | `b10964` | `3874209241c9`     |
+| `qwen35-4b-q8`       | New    | `unsloth/Qwen3.5-4B-MTP-GGUF`     | `Qwen3.5-4B-Q8_0.gguf`               |      4.294 | `b10964` | `4f40ff26e3b6`     |
+| `qwen35-9b-q2`       | New    | `unsloth/Qwen3.5-9B-MTP-GGUF`     | `Qwen3.5-9B-UD-Q2_K_XL.gguf`         |      4.136 | `b10964` | `1a7218bf3674`     |
+| `qwen35-9b-q3`       | New    | `unsloth/Qwen3.5-9B-MTP-GGUF`     | `Qwen3.5-9B-Q3_K_M.gguf`             |      4.503 | `b10964` | `b29f4ce42573`     |
+| `qwen35-9b`          | Anchor | `unsloth/Qwen3.5-9B-MTP-GGUF`     | `Qwen3.5-9B-Q4_K_M.gguf`             |      5.466 | `b10964` | `e8dd94817e95`     |
+| `qwen35-9b-q8`       | New    | `unsloth/Qwen3.5-9B-MTP-GGUF`     | `Qwen3.5-9B-Q8_0.gguf`               |      9.114 | `b10964` | `107125cda29d`     |
 
 _(Exact full SHA-256 digests and pinned commit hashes are recorded in [analysis_summary.json](analysis_summary.json) and `benchmark/model-profiles/*.env`.)_
 
@@ -65,7 +65,7 @@ Summing all three final-phase benchmark studies (zero overlapping runs counted t
 
 ## 5. Raw data layout and regeneration
 
-Raw artifacts for all 11 new runs (`results.json`, `run.json`, `server-vast.json` and 120 attempt JSON transcripts each) are stored under `docs/research/quantization/raw/<profile>/`. All statistics, JSON summaries and figures regenerate deterministically from repository root:
+Raw artifacts for all 11 new runs (`results.json`, `run.json`, `server-vast.json` and 120 attempt JSON transcripts each) are stored under `docs/research/quantization/raw/<profile>/`, and the controlled 1-slot RTX 3090 throughput and VRAM sweep across all 15 checkpoints is stored in [raw/speed-sweep-rtx3090-b13741.json](raw/speed-sweep-rtx3090-b13741.json). All statistics, JSON summaries and figures regenerate deterministically from repository root:
 
 ```bash
 python3 docs/research/quantization/full_analysis.py
