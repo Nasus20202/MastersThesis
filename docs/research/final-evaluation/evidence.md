@@ -4,8 +4,6 @@ Hardware throughput measurements, infrastructure recovery notes, analysis script
 
 ## Scripts and analysis artifacts
 
-- [orchestrate-final-run.py](orchestrate-final-run.py) — sharded GitHub Actions + Vast.ai orchestration script reusing one GPU per model per phase.
-- [run-empty-rag.py](run-empty-rag.py) — local runner script for the four development empty-index RAG runs against a rented RTX 3090.
 - [full_analysis.py](full_analysis.py) — reproducible statistical analysis producing [analysis_summary.json](analysis_summary.json) (10,000-resample seeded bootstrap intervals, direct paired `ΔΔ` tests, empty-RAG decomposition, variance audit and throughput ledger).
 - [generate_figures.py](generate_figures.py) — generates all six 300-DPI figures under [figures/](figures/).
 - [generate_details.py](generate_details.py) — generates [gemma-4-e2b.md](gemma-4-e2b.md), [gemma-4-e4b.md](gemma-4-e4b.md), [qwen35-4b.md](qwen35-4b.md) and [qwen35-9b.md](qwen35-9b.md).
