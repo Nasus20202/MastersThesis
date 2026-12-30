@@ -424,7 +424,7 @@ def fig5_vram_usage(data: dict) -> None:
     ax1.axvline(4.0, color="#64748b", linestyle=":", linewidth=1.1)
     ax1.axvline(8.0, color="#b91c1c", linestyle="--", linewidth=1.2, alpha=0.8)
     ax1.text(4.08, len(order) - 0.55, "4 GiB", fontsize=7.8, color="#475569", va="top")
-    ax1.text(8.08, len(order) - 0.55, "8 GiB GPU", fontsize=7.8, color="#b91c1c", fontweight="bold", va="top")
+    ax1.text(8.12, len(order) - 2.6, "8 GiB GPU", fontsize=7.8, color="#b91c1c", fontweight="bold", va="top")
 
     ax1.set_yticks(y)
     ax1.set_yticklabels([lbl for _, lbl in order], fontsize=8.4)
@@ -476,7 +476,7 @@ def fig5_vram_usage(data: dict) -> None:
         "qwen35-4b-q8":       (8, -4),
         "qwen35-9b-q2":       (8, -14),
         "qwen35-9b-q3":       (-102, 6),
-        "qwen35-9b":          (-34, 10),
+        "qwen35-9b":          (-106, 8),
         "qwen35-9b-q8":       (-68, -18),
     }
     short_names = dict(order)
